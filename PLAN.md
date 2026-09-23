@@ -9,15 +9,28 @@ should help a user answer three questions quickly:
 1. What topics, companies, and assets are gaining attention?
 2. How are sentiment and discussion velocity changing?
 3. How did the market react post-sentiment?
+    1.  How do you link an event to a reaction?
+
+        On an industry level, consolidate text sentiment into a single integer indicating bullish or bearish. Every instance of calculated text sentiment should be associated with a particular date. Does the text predict a fall for the selected day? Does it say rise?
+
+        Then, for each day, calculate the relationship between text_sentiment and stock_motion. 
 
 The site is an analysis aid, not an automated trading or financial-advice system.
 Every aggregate signal should remain traceable to its underlying posts or articles.
 
-THINKING...
-how do you link an event to a reaction?
+## Definitions
 
-we can consolidate into two main variable indicators: bullish, bearish
+Industries are:
+- s
 
+Sources are:
+- Reddit Communities: r/stocks, r/investing, r/wallstreetbets, r/options, r/DayTrading, r/swingtrading, r/algorithmictrading, r/dividends, r/Bogleheads
+- X: @elonmusk, @TheRoaringKitty, @BillAckman, @CathieDWood, @ARKInvest, @jimcramer, @unusual_whales, @DeItaone, @FirstSquawk, @zerohedge, @BespokeInvest, @LizAnnSonders, @charliebilello, @AswathDamodaran, @CliffordAsness, @jposhaughnessy, @elerianm, @StockJabber, @MuddyWatersResearch, @TheBearCave_, @GavinSBaker, @realDonaldTrump
+- News articles: GDELT
+
+
+THINKING....
+Should each source be weighted? Should Trump, say, weigh more than Michael Burry?
 
 
 ## 2. Recommended stack
