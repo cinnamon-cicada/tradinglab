@@ -4,6 +4,9 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from tradinglab_analysis.aggregate import build_narratives
+from tradinglab_analysis.pipeline import analysis_version, analyze
+from tradinglab_analysis.sentiment import SentimentScorer, build_scorer
 from tradinglab_connectors.base import (
     PermanentError,
     RateLimitedError,
@@ -12,9 +15,18 @@ from tradinglab_connectors.base import (
     SourceError,
     with_retries,
 )
+from tradinglab_connectors.prices import FixturePriceProvider, PriceProvider, YFinanceProvider
 from tradinglab_connectors.registry import build_adapter
+from tradinglab_core.catalog import ENTITIES
 from tradinglab_core.settings import Settings, get_settings
-from tradinglab_database.repositories import CatalogRepository, ContentRepository, SourceRepository
+from tradinglab_database.repositories import (
+    AnalysisRepository,
+    CatalogRepository,
+    ContentRepository,
+    NarrativeRepository,
+    PriceRepository,
+    SourceRepository,
+)
 from tradinglab_database.session import session_scope
 
 log = logging.getLogger(__name__)
@@ -98,3 +110,68 @@ def ingest_source(
                 backoff=backoff_for(state.consecutive_failures + 1, exc),
             )
     return report
+
+
+def analyze_pending(
+    settings: Settings | None = None, scorer: SentimentScorer | None = None, batch_size: int = 200
+) -> int:
+    """Analyse every item lacking a result for the current analysis version."""
+    settings = settings or get_settings()
+    scorer = scorer or build_scorer(settings.sentiment_backend, settings.claude_cli_model)
+    version = analysis_version(scorer)
+    total = 0
+    while True:
+        with session_scope(settings.database_url) as session:
+            repo = AnalysisRepository(session)
+            items = repo.pending(version, batch_size)
+            if not items:
+                return total
+            results = analyze([i.title or i.text for i in items], scorer)
+            for item, result in zip(items, results, strict=True):
+                repo.save(item.id, version, result)
+            total += len(items)
+
+
+def aggregate(
+    settings: Settings | None = None,
+    scorer: SentimentScorer | None = None,
+    now: datetime | None = None,
+    window: timedelta = timedelta(days=30),
+) -> int:
+    settings = settings or get_settings()
+    scorer = scorer or build_scorer(settings.sentiment_backend, settings.claude_cli_model)
+    version = analysis_version(scorer)
+    now = now or datetime.now(UTC)
+    with session_scope(settings.database_url) as session:
+        rows = AnalysisRepository(session).analyzed_rows(version, now - window)
+        builds = build_narratives(rows, now)
+        NarrativeRepository(session).replace_all(builds, version)
+    return len(builds)
+
+
+def fetch_prices(
+    settings: Settings | None = None,
+    provider: PriceProvider | None = None,
+    now: datetime | None = None,
+    window: timedelta = timedelta(days=45),
+) -> dict[str, str]:
+    """Store daily closes for every catalog market symbol; fall back to fixtures if allowed."""
+    settings = settings or get_settings()
+    provider = provider or YFinanceProvider()
+    fallback = FixturePriceProvider(settings.fixtures_dir) if settings.price_fixture_fallback else None
+    end = (now or datetime.now(UTC)).date()
+    start = end - window
+    used: dict[str, str] = {}
+    with session_scope(settings.database_url) as session:
+        repo = PriceRepository(session)
+        for symbol in sorted({e.market_symbol for e in ENTITIES}):
+            try:
+                closes, source = provider.daily_closes(symbol, start, end), provider.name
+            except SourceError as exc:
+                if fallback is None:
+                    raise
+                log.warning("price provider failed for %s (%s); using fixtures", symbol, exc)
+                closes, source = fallback.daily_closes(symbol, start, end), fallback.name
+            repo.upsert(symbol, closes, source)
+            used[symbol] = source
+    return used

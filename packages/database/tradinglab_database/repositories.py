@@ -1,15 +1,29 @@
 """Repository boundaries: the only modules that issue SQL against the schema."""
 
 import hashlib
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import delete, func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from tradinglab_analysis.aggregate import AnalyzedRow, NarrativeBuild
+from tradinglab_analysis.pipeline import ItemAnalysis
 from tradinglab_core.catalog import ENTITIES, SOURCES
 from tradinglab_core.schemas import ContentItemIn, SourceHealthItem, SourceKind, SourceStatus
-from tradinglab_database.models import ContentItem, Entity, FetchRun, Source, SourceState
+from tradinglab_database.models import (
+    AnalysisResult,
+    ContentItem,
+    Entity,
+    EntityMention,
+    FetchRun,
+    MetricBucket,
+    Narrative,
+    NarrativeItem,
+    PriceBar,
+    Source,
+    SourceState,
+)
 
 
 def content_hash(item: ContentItemIn) -> str:
@@ -182,3 +196,155 @@ class ContentRepository:
             else:
                 updated += 1
         return new, updated
+
+
+class AnalysisRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    def pending(self, version: str, limit: int) -> list[ContentItem]:
+        """Items never analysed under ``version`` or changed since they were."""
+        done = (
+            select(AnalysisResult.id)
+            .where(
+                AnalysisResult.content_item_id == ContentItem.id,
+                AnalysisResult.analysis_version == version,
+                AnalysisResult.created_at >= ContentItem.updated_at,
+            )
+            .exists()
+        )
+        stmt = select(ContentItem).where(~ContentItem.deleted, ~done).order_by(ContentItem.id).limit(limit)
+        return list(self.session.scalars(stmt))
+
+    def save(self, item_id: int, version: str, result: ItemAnalysis) -> None:
+        self.session.execute(
+            delete(AnalysisResult).where(
+                AnalysisResult.content_item_id == item_id, AnalysisResult.analysis_version == version
+            )
+        )
+        self.session.execute(
+            delete(EntityMention).where(
+                EntityMention.content_item_id == item_id, EntityMention.analysis_version == version
+            )
+        )
+        self.session.add(
+            AnalysisResult(
+                content_item_id=item_id,
+                analysis_version=version,
+                sentiment=result.sentiment,
+                sentiment_label=result.sentiment_label,
+                relevance=result.relevance,
+                confidence=result.confidence,
+                topics=result.topics,
+            )
+        )
+        for m in result.mentions:
+            self.session.add(
+                EntityMention(
+                    content_item_id=item_id,
+                    entity_id=m.entity.id,
+                    matched_text=m.matched_text,
+                    span_start=m.start,
+                    span_end=m.end,
+                    confidence=m.confidence,
+                    analysis_version=version,
+                )
+            )
+
+    def analyzed_rows(self, version: str, since: datetime) -> list[AnalyzedRow]:
+        stmt = (
+            select(ContentItem, AnalysisResult, Source)
+            .join(AnalysisResult, AnalysisResult.content_item_id == ContentItem.id)
+            .join(Source, Source.id == ContentItem.source_id)
+            .where(
+                AnalysisResult.analysis_version == version,
+                ContentItem.published_at >= since,
+                ~ContentItem.deleted,
+            )
+        )
+        mentions: dict[int, list[str]] = {}
+        for item_id, entity_id in self.session.execute(
+            select(EntityMention.content_item_id, EntityMention.entity_id).where(
+                EntityMention.analysis_version == version
+            )
+        ):
+            mentions.setdefault(item_id, []).append(entity_id)
+        return [
+            AnalyzedRow(
+                item_id=item.id,
+                source_kind=source.kind,
+                source_weight=source.weight,
+                published_at=item.published_at,
+                text=item.title or item.text,
+                sentiment=result.sentiment,
+                sentiment_label=result.sentiment_label,
+                relevance=result.relevance,
+                confidence=result.confidence,
+                topics=result.topics,
+                entity_ids=sorted(mentions.get(item.id, [])),
+            )
+            for item, result, source in self.session.execute(stmt)
+        ]
+
+
+class NarrativeRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    def replace_all(self, builds: list[NarrativeBuild], version: str) -> None:
+        """Rebuild narratives and buckets from scratch so aggregation is reproducible."""
+        self.session.execute(delete(MetricBucket))
+        self.session.execute(delete(NarrativeItem))
+        self.session.execute(delete(Narrative))
+        for b in builds:
+            self.session.add(
+                Narrative(
+                    id=b.id,
+                    title=b.title,
+                    summary=b.summary,
+                    topics=b.topics,
+                    entity_ids=b.entity_ids,
+                    analysis_version=version,
+                    first_seen_at=b.first_seen_at,
+                    last_seen_at=b.last_seen_at,
+                )
+            )
+        self.session.flush()
+        for b in builds:
+            self.session.add_all(NarrativeItem(narrative_id=b.id, content_item_id=i) for i in b.item_ids)
+            self.session.add_all(
+                MetricBucket(
+                    narrative_id=b.id,
+                    bucket_start=start,
+                    source_kind=kind,
+                    volume=bucket.volume,
+                    weighted_sentiment=bucket.weighted_sentiment,
+                    weight_total=bucket.weight_total,
+                    bullish=bucket.bullish,
+                    neutral=bucket.neutral,
+                    bearish=bucket.bearish,
+                    analysis_version=version,
+                )
+                for (start, kind), bucket in b.buckets.items()
+            )
+
+
+class PriceRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    def upsert(self, symbol: str, closes: dict[date, float], provider: str) -> int:
+        for day, close in closes.items():
+            stmt = insert(PriceBar).values(symbol=symbol, day=day, close=close, provider=provider)
+            self.session.execute(
+                stmt.on_conflict_do_update(
+                    constraint="uq_price_bar", set_={"close": stmt.excluded.close, "provider": provider}
+                )
+            )
+        return len(closes)
+
+    def closes(self, symbol: str, start: date, end: date) -> dict[date, float]:
+        stmt = select(PriceBar.day, PriceBar.close).where(
+            PriceBar.symbol == symbol, PriceBar.day >= start, PriceBar.day <= end
+        )
+        return dict(self.session.execute(stmt).all())

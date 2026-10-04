@@ -25,6 +25,16 @@ A place to experiment with, and validate, approaches to trading.
   (`apps/api/tradinglab_api/store.py`): `FixtureStore` for the prototype data set and
   `DatabaseStore` for ingested data. Shared ranking/filtering/pagination keeps them identical.
 - **Repositories.** SQL lives only in `packages/database/tradinglab_database/repositories.py`.
+- **Versioned analysis.** Every derived value (`AnalysisResult`, `EntityMention`,
+  `MetricBucket`) stores `analysis_version = "<pipeline>+<scorer>"`. Bump
+  `PIPELINE_VERSION` or the scorer version when outputs change. Aggregation is rebuilt
+  from stored results, so it is reproducible.
+- **Pluggable sentiment scorers.** Scorers implement `SentimentScorer.score_batch`
+  (`packages/analysis/tradinglab_analysis/sentiment.py`). `LexiconScorer` is the
+  deterministic default. `ClaudeCliScorer` shells out to `claude -p` and pins the model
+  and prompt hash in its version.
+- **Evaluation gate.** Never merge a scoring change without running
+  `scripts/evaluate_analysis.py` and committing the report under `docs/evaluation/`.
 - **Contract-first web client.** Pydantic schemas in `tradinglab_core.schemas` are the
   contract. After changing them, run `make openapi` to regenerate the TypeScript types.
 

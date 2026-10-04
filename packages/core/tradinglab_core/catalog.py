@@ -112,7 +112,7 @@ ENTITIES: list[EntityDef] = [
         "FOMC",
         "Federal Reserve",
         "macro",
-        ("federal reserve", "the fed", "fomc", "powell", "rate cut", "rate hike"),
+        ("federal reserve", "the fed", "fomc", "powell", "fed"),
         price_symbol="SPY",
     ),
 ]

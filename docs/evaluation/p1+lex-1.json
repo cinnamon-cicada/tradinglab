@@ -1,0 +1,92 @@
+{
+  "version": "p1+lex-1",
+  "examples": 45,
+  "entity_true_positives": 40,
+  "entity_false_positives": 0,
+  "entity_false_negatives": 1,
+  "entity_precision": 1.0,
+  "entity_recall": 0.976,
+  "sentiment_accuracy": 0.911,
+  "sentiment_false_bullish": 1,
+  "sentiment_false_bearish": 1,
+  "sentiment_missed_direction": 2,
+  "calibration": [
+    {
+      "bin": "0.2-0.4",
+      "n": 9,
+      "confidence": 0.35,
+      "accuracy": 1.0
+    },
+    {
+      "bin": "0.6-0.8",
+      "n": 26,
+      "confidence": 0.71,
+      "accuracy": 0.885
+    },
+    {
+      "bin": "0.8-1.0",
+      "n": 10,
+      "confidence": 0.92,
+      "accuracy": 0.9
+    }
+  ],
+  "expected_calibration_error": 0.236,
+  "failures": [
+    {
+      "text": "Nvidia stock slips as investors take profits after record rally",
+      "expected_entities": [
+        "nvda"
+      ],
+      "found_entities": [
+        "nvda"
+      ],
+      "expected_sentiment": -1,
+      "sentiment": 0.454
+    },
+    {
+      "text": "Apple announces new iPhone accessories at fall event",
+      "expected_entities": [
+        "aapl"
+      ],
+      "found_entities": [
+        "aapl"
+      ],
+      "expected_sentiment": 0,
+      "sentiment": -0.537
+    },
+    {
+      "text": "Federal Reserve officials signal openness to rate cut after weak payrolls",
+      "expected_entities": [
+        "fed"
+      ],
+      "found_entities": [
+        "fed"
+      ],
+      "expected_sentiment": 1,
+      "sentiment": -0.071
+    },
+    {
+      "text": "Treasury yields fall as rate-cut bets rise after soft jobs report",
+      "expected_entities": [
+        "fed",
+        "tlt"
+      ],
+      "found_entities": [
+        "tlt"
+      ],
+      "expected_sentiment": 1,
+      "sentiment": 0.38
+    },
+    {
+      "text": "Meta Platforms boosts AI spending, investors worry about margins",
+      "expected_entities": [
+        "meta"
+      ],
+      "found_entities": [
+        "meta"
+      ],
+      "expected_sentiment": -1,
+      "sentiment": 0.071
+    }
+  ]
+}

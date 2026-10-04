@@ -22,7 +22,12 @@ QUEUE = "tradinglab"
 
 def run_pipeline() -> dict:
     jobs.bootstrap()
-    return {"ingest": [asdict(jobs.ingest_source("news:gdelt"))]}
+    return {
+        "ingest": [asdict(jobs.ingest_source("news:gdelt"))],
+        "analyzed": jobs.analyze_pending(),
+        "narratives": jobs.aggregate(),
+        "prices": jobs.fetch_prices(),
+    }
 
 
 def main() -> None:

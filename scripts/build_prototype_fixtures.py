@@ -8,6 +8,8 @@ import math
 import random
 from datetime import UTC, datetime, timedelta
 
+from tradinglab_analysis.reaction import summarize
+from tradinglab_analysis.sentiment import label
 from tradinglab_core.catalog import ENTITIES_BY_ID, SOURCES
 from tradinglab_core.schemas import (
     EntityRef,
@@ -15,7 +17,6 @@ from tradinglab_core.schemas import (
     NarrativeDetail,
     NarrativeMetrics,
     ReactionDay,
-    ReactionSummary,
     SourceHealthItem,
     SourceStatus,
     TimelineBucket,
@@ -155,10 +156,6 @@ PHRASES = {
 }
 
 
-def label(score: float) -> int:
-    return 1 if score > 0.15 else -1 if score < -0.15 else 0
-
-
 def build_narrative(spec: dict, rng: random.Random, active_sources: list) -> tuple:
     entities = [ENTITIES_BY_ID[e] for e in spec["entities"]]
     lead = entities[0]
@@ -235,27 +232,6 @@ def build_narrative(spec: dict, rng: random.Random, active_sources: list) -> tup
     return timeline, evidence[::-1], reaction
 
 
-def summarize_reaction(symbol: str, history: list[ReactionDay]) -> ReactionSummary:
-    directional = [d for d in history if d.agreement is not None]
-    paired = [(d.sentiment_score, d.price_return) for d in history if d.price_return is not None]
-    corr = None
-    if len(paired) > 2:
-        xs, ys = zip(*paired, strict=True)
-        mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
-        sx = math.sqrt(sum((x - mx) ** 2 for x in xs))
-        sy = math.sqrt(sum((y - my) ** 2 for y in ys))
-        if sx and sy:
-            corr = round(sum((x - mx) * (y - my) for x, y in paired) / (sx * sy), 3)
-    return ReactionSummary(
-        symbol=symbol,
-        days=len(history),
-        directional_days=len(directional),
-        hit_rate=round(sum(d.agreement for d in directional) / len(directional), 3) if directional else None,
-        correlation=corr,
-        history=history,
-    )
-
-
 def main() -> None:
     rng = random.Random(7)
     # The prototype shows every source as if enabled, so the UI can be evaluated with a full mix.
@@ -307,7 +283,7 @@ def main() -> None:
             baseline_attention=round(sum(b.volume for b in timeline[:-24]) / (HOURS - 24), 2),
             baseline_sentiment=round(mean(timeline[:-24]), 3),
             analysis_version=VERSION,
-            reaction=summarize_reaction(lead.market_symbol, reaction),
+            reaction=summarize(lead.market_symbol, reaction),
         )
         out["narratives"].append(detail.model_dump(mode="json"))
         out["timelines"][spec["id"]] = [b.model_dump(mode="json") for b in timeline]
