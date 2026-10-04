@@ -13,5 +13,19 @@ A place to experiment with, and validate, approaches to trading.
 - If a new architectural pattern is introduced, explicitly document it in this section.
 - Prefer to use existing functionality, rather than create entirely new functions or classes
 - Avoid one-line functions
+- **Source adapters.** Every provider sits behind the `SourceAdapter` protocol
+  (`packages/connectors/tradinglab_connectors/base.py`). It returns source-neutral
+  `ContentItemIn` records and a resume cursor. Adapters raise only
+  `TransientError`/`RateLimitedError`/`PermanentError`. Retries and backoff live in
+  `with_retries` and the ingest job, not in adapters. A source is enabled only after
+  its page exists under `docs/source-policies/`.
+- **Idempotent ingestion.** Content is upserted on `(source_id, external_id)` with a
+  content hash, so re-fetching never duplicates and a changed item is updated in place.
+- **Read stores.** The API reads only through the `ResearchStore` protocol
+  (`apps/api/tradinglab_api/store.py`): `FixtureStore` for the prototype data set and
+  `DatabaseStore` for ingested data. Shared ranking/filtering/pagination keeps them identical.
+- **Repositories.** SQL lives only in `packages/database/tradinglab_database/repositories.py`.
+- **Contract-first web client.** Pydantic schemas in `tradinglab_core.schemas` are the
+  contract. After changing them, run `make openapi` to regenerate the TypeScript types.
 
 ## Style guide

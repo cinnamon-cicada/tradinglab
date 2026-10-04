@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     # "fixtures" serves the recorded prototype data set; "database" serves ingested data.
     data_mode: Literal["fixtures", "database"] = "database"
     fixtures_dir: Path = REPO_ROOT / "tests" / "fixtures"
+    # Serve connectors from recorded fixtures instead of the network (local development).
+    connector_replay: bool = False
+    max_pages_per_run: int = 10
     sentiment_backend: Literal["lexicon", "claude_cli"] = "lexicon"
     claude_cli_model: str | None = None
     # Price data falls back to recorded fixtures when the live provider is unreachable.

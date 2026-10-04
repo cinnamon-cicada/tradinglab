@@ -60,7 +60,10 @@ class ContentItemIn(BaseModel):
 
 class FetchPage(BaseModel):
     items: list[ContentItemIn]
+    # Set when another page is immediately available.
     next_cursor: str | None = None
+    # Where the next scheduled run should resume once this page is stored.
+    resume_cursor: str | None = None
 
 
 # --- API contracts -------------------------------------------------------------
