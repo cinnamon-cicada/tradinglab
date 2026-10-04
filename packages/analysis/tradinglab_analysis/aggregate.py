@@ -104,7 +104,9 @@ def build_narratives(rows: list[AnalyzedRow], now: datetime) -> list[NarrativeBu
             for entity_id in row.entity_ids:
                 members[entity_id].append(row)
     out = []
-    for entity_id, group in sorted(members.items()):
+    used_titles: set[int] = set()
+    # Larger narratives pick their headline first; each item titles at most one narrative.
+    for entity_id, group in sorted(members.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         if len(group) < MIN_ITEMS:
             continue
         entity = ENTITIES_BY_ID[entity_id]
@@ -113,8 +115,14 @@ def build_narratives(rows: list[AnalyzedRow], now: datetime) -> list[NarrativeBu
         topics = [t for t, _ in Counter(t for r in group for t in r.topics).most_common(3)]
         # Title with the most confident, most opinionated recent headline: traceable to one item.
         lead = max(
-            group, key=lambda r: (r.published_at > now - timedelta(hours=48), r.confidence * abs(r.sentiment))
+            group,
+            key=lambda r: (
+                r.item_id not in used_titles,
+                r.published_at > now - timedelta(hours=48),
+                r.confidence * abs(r.sentiment),
+            ),
         )
+        used_titles.add(lead.item_id)
         out.append(
             NarrativeBuild(
                 id=entity_id,
@@ -128,4 +136,4 @@ def build_narratives(rows: list[AnalyzedRow], now: datetime) -> list[NarrativeBu
                 buckets=build_buckets(group),
             )
         )
-    return out
+    return sorted(out, key=lambda n: n.id)

@@ -3,7 +3,7 @@
 import hashlib
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import delete, func, literal_column, select
+from sqlalchemy import case, delete, func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -348,3 +348,83 @@ class PriceRepository:
             PriceBar.symbol == symbol, PriceBar.day >= start, PriceBar.day <= end
         )
         return dict(self.session.execute(stmt).all())
+
+
+class ReadRepository:
+    """Queries behind the API's database store."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def narratives(self) -> list[Narrative]:
+        return list(self.session.scalars(select(Narrative).order_by(Narrative.id)))
+
+    def narrative(self, narrative_id: str) -> Narrative | None:
+        return self.session.get(Narrative, narrative_id)
+
+    def entities(self, ids: list[str] | None = None) -> list[Entity]:
+        stmt = select(Entity).order_by(Entity.symbol)
+        if ids is not None:
+            stmt = stmt.where(Entity.id.in_(ids))
+        return list(self.session.scalars(stmt))
+
+    def buckets(self, start: datetime, end: datetime, narrative_id: str | None = None) -> list[MetricBucket]:
+        stmt = select(MetricBucket).where(MetricBucket.bucket_start >= start, MetricBucket.bucket_start < end)
+        if narrative_id:
+            stmt = stmt.where(MetricBucket.narrative_id == narrative_id)
+        return list(self.session.scalars(stmt.order_by(MetricBucket.bucket_start)))
+
+    def item_stats(self, start: datetime, end: datetime, version: str) -> dict[str, tuple[int, float]]:
+        """Per narrative: distinct contributing sources and mean analysis confidence in the window.
+
+        News feeds aggregate many publishers, so each publisher domain counts as a source.
+        """
+        origin = case(
+            (Source.kind == "news", func.coalesce(ContentItem.author, ContentItem.source_id)),
+            else_=ContentItem.source_id,
+        )
+        stmt = (
+            select(
+                NarrativeItem.narrative_id,
+                func.count(func.distinct(origin)),
+                func.avg(AnalysisResult.confidence),
+            )
+            .join(ContentItem, ContentItem.id == NarrativeItem.content_item_id)
+            .join(Source, Source.id == ContentItem.source_id)
+            .join(
+                AnalysisResult,
+                (AnalysisResult.content_item_id == ContentItem.id)
+                & (AnalysisResult.analysis_version == version),
+            )
+            .where(ContentItem.published_at >= start, ContentItem.published_at < end)
+            .group_by(NarrativeItem.narrative_id)
+        )
+        return {nid: (sources, float(conf or 0)) for nid, sources, conf in self.session.execute(stmt)}
+
+    def evidence(self, narrative_id: str, before: datetime | None, version: str) -> list[tuple]:
+        """(item, analysis, source, mentioned symbols) newest first."""
+        stmt = (
+            select(ContentItem, AnalysisResult, Source)
+            .join(NarrativeItem, NarrativeItem.content_item_id == ContentItem.id)
+            .join(
+                AnalysisResult,
+                (AnalysisResult.content_item_id == ContentItem.id)
+                & (AnalysisResult.analysis_version == version),
+            )
+            .join(Source, Source.id == ContentItem.source_id)
+            .where(NarrativeItem.narrative_id == narrative_id)
+            .order_by(ContentItem.published_at.desc(), ContentItem.id.desc())
+        )
+        if before is not None:
+            stmt = stmt.where(ContentItem.published_at <= before)
+        rows = self.session.execute(stmt).all()
+        symbols: dict[int, list[str]] = {}
+        ids = [item.id for item, _, _ in rows]
+        if ids:
+            for item_id, symbol in self.session.execute(
+                select(EntityMention.content_item_id, Entity.symbol)
+                .join(Entity, Entity.id == EntityMention.entity_id)
+                .where(EntityMention.content_item_id.in_(ids), EntityMention.analysis_version == version)
+            ):
+                symbols.setdefault(item_id, []).append(symbol)
+        return [(item, result, source, sorted(symbols.get(item.id, []))) for item, result, source in rows]

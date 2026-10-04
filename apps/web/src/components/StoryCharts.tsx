@@ -45,6 +45,8 @@ export function StoryCharts({ buckets, bucket, selected, baselineSentiment, onSe
       label: { show: false },
       data: [{ xAxis: selected }],
     };
+    // Sparse series would vanish as unconnected single points, so draw markers for them.
+    const sparse = buckets.filter((b) => b.sentiment != null).length < buckets.length * 0.3;
     return {
       backgroundColor: "transparent",
       textStyle: { fontFamily: T.mono },
@@ -102,7 +104,8 @@ export function StoryCharts({ buckets, bucket, selected, baselineSentiment, onSe
           type: "line",
           xAxisIndex: 2,
           yAxisIndex: 2,
-          showSymbol: false,
+          showSymbol: sparse,
+          symbolSize: 6,
           connectNulls: false,
           data: buckets.map((b) => b.sentiment),
           lineStyle: { color: T.signal, width: 1.5 },

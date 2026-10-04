@@ -83,7 +83,7 @@ export function StoryExplorer({ id }: { id: string }) {
         </div>
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
           <Stat label="Signal" value={signalLabel(n.daily_signal)} sub={`conf ${n.confidence.toFixed(2)}`} className={signalColor(n.daily_signal, 0)} />
-          <Stat label="Sentiment" value={signed(n.metrics.sentiment)} sub={`baseline ${signed(n.baseline_sentiment)}`} className={signalColor(n.metrics.sentiment)} />
+          <Stat label="Sentiment 24h" value={n.metrics.attention ? signed(n.metrics.sentiment) : "—"} sub={`baseline ${signed(n.baseline_sentiment)}`} className={signalColor(n.metrics.sentiment)} />
           <Stat label="Attention 24h" value={n.metrics.attention.toLocaleString("en-US")} sub={`${percent(attentionVsBaseline)} vs baseline`} />
           <Stat label="Sources" value={String(n.metrics.source_diversity)} sub={Object.entries(n.source_mix).map(([k, v]) => `${k} ${v}`).join(" · ")} />
         </dl>
