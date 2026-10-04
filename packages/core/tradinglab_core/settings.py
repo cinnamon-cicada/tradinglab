@@ -1,0 +1,29 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="TL_", env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://tl:tl@localhost:5432/tradinglab"
+    redis_url: str = "redis://localhost:6379/0"
+    # "fixtures" serves the recorded prototype data set; "database" serves ingested data.
+    data_mode: Literal["fixtures", "database"] = "database"
+    fixtures_dir: Path = REPO_ROOT / "tests" / "fixtures"
+    sentiment_backend: Literal["lexicon", "claude_cli"] = "lexicon"
+    claude_cli_model: str | None = None
+    # Price data falls back to recorded fixtures when the live provider is unreachable.
+    price_fixture_fallback: bool = True
+    cors_origins: list[str] = ["http://localhost:3000"]
+    # Data older than this is labelled stale wherever it is shown.
+    stale_after_minutes: int = 180
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
