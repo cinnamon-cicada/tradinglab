@@ -1,0 +1,45 @@
+{"text": "Nvidia shares jump as Blackwell demand outstrips supply, analysts raise targets", "entities": ["nvda"], "sentiment": 1}
+{"text": "Nvidia stock slips as investors take profits after record rally", "entities": ["nvda"], "sentiment": -1}
+{"text": "AMD gains after landing new AI accelerator deal with cloud provider", "entities": ["amd"], "sentiment": 1}
+{"text": "Tesla faces NHTSA probe into robotaxi incidents, shares fall", "entities": ["tsla"], "sentiment": -1}
+{"text": "Tesla deliveries beat estimates, stock rallies in premarket", "entities": ["tsla"], "sentiment": 1}
+{"text": "Tesla Cybertruck recall adds to pressure on Musk", "entities": ["tsla"], "sentiment": -1}
+{"text": "Apple shares slide after analyst downgrade on soft iPhone upgrade cycle", "entities": ["aapl"], "sentiment": -1}
+{"text": "Apple announces new iPhone accessories at fall event", "entities": ["aapl"], "sentiment": 0}
+{"text": "The best apple pie recipe for crisp autumn evenings", "entities": [], "sentiment": 0}
+{"text": "Microsoft Azure growth accelerates as new data-center capacity comes online", "entities": ["msft"], "sentiment": 1}
+{"text": "Microsoft wins major cloud contract, shares climb to record", "entities": ["msft"], "sentiment": 1}
+{"text": "Federal Reserve officials signal openness to rate cut after weak payrolls", "entities": ["fed"], "sentiment": 1}
+{"text": "Powell says the Fed is not in a hurry to cut rates, Treasuries slip", "entities": ["fed", "tlt"], "sentiment": -1}
+{"text": "Treasury yields fall as rate-cut bets rise after soft jobs report", "entities": ["tlt", "fed"], "sentiment": 1}
+{"text": "JPMorgan's Jamie Dimon warns consumer credit is deteriorating", "entities": ["jpm"], "sentiment": -1}
+{"text": "JPMorgan profit beats estimates on strong trading revenue", "entities": ["jpm"], "sentiment": 1}
+{"text": "Bitcoin ETF inflows hit monthly high as price rallies above $120,000", "entities": ["btc"], "sentiment": 1}
+{"text": "Bitcoin slumps as leveraged longs are liquidated", "entities": ["btc"], "sentiment": -1}
+{"text": "GameStop shares soar as options activity spikes", "entities": ["gme"], "sentiment": 1}
+{"text": "GameStop stock plunges after share sale announcement", "entities": ["gme"], "sentiment": -1}
+{"text": "Palantir wins $1 billion defense contract, stock rises", "entities": ["pltr"], "sentiment": 1}
+{"text": "Palantir valuation draws short-seller criticism, shares drop", "entities": ["pltr"], "sentiment": -1}
+{"text": "Amazon AWS outage disrupts services across the US", "entities": ["amzn"], "sentiment": -1}
+{"text": "Alphabet's Google unveils Gemini upgrade, shares gain", "entities": ["googl"], "sentiment": 1}
+{"text": "Google faces EU antitrust fine over ad tech, stock falls", "entities": ["googl"], "sentiment": -1}
+{"text": "Meta Platforms boosts AI spending, investors worry about margins", "entities": ["meta"], "sentiment": -1}
+{"text": "S&P 500 closes at record high as tech rally broadens", "entities": ["spy"], "sentiment": 1}
+{"text": "Nasdaq falls as chip stocks retreat", "entities": ["qqq"], "sentiment": -1}
+{"text": "Stocks mixed ahead of Fed decision", "entities": ["fed"], "sentiment": 0}
+{"text": "Local council approves new park renovation budget", "entities": [], "sentiment": 0}
+{"text": "Heavy rain expected across the region this weekend", "entities": [], "sentiment": 0}
+{"text": "$NVDA breakout above resistance, buying more", "entities": ["nvda"], "sentiment": 1}
+{"text": "$TSLA breaks down below support, selling my position", "entities": ["tsla"], "sentiment": -1}
+{"text": "What are your price targets for $PLTR into earnings?", "entities": ["pltr"], "sentiment": 0}
+{"text": "Meta is the new buzzword in every sci-fi novel", "entities": [], "sentiment": 0}
+{"text": "Amazon rainforest fires spread across the region", "entities": [], "sentiment": 0}
+{"text": "Microsoft guidance cut looks likely as PC demand stays weak", "entities": ["msft"], "sentiment": -1}
+{"text": "Nvidia did not miss estimates; results were strong", "entities": ["nvda"], "sentiment": 1}
+{"text": "JPMorgan reports earnings next week; watching guidance", "entities": ["jpm"], "sentiment": 0}
+{"text": "Tesla robotaxi expansion stalls amid regulator scrutiny", "entities": ["tsla"], "sentiment": -1}
+{"text": "Bank CEOs caution on rising card delinquencies", "entities": [], "sentiment": -1}
+{"text": "Bond yields surge as inflation data surprises to the upside", "entities": ["tlt"], "sentiment": -1}
+{"text": "Apple iPhone 18 demand appears muted, supply-chain checks show weak orders", "entities": ["aapl"], "sentiment": -1}
+{"text": "Nvidia's Jensen Huang says AI chip demand remains strong into next year", "entities": ["nvda"], "sentiment": 1}
+{"text": "Fed minutes show divided FOMC on pace of easing", "entities": ["fed"], "sentiment": 0}
