@@ -13,6 +13,8 @@ catalog entries for Reddit and X ship with `enabled=False`.
 
 | Source | Status | Policy |
 | --- | --- | --- |
-| GDELT DOC 2.0 | Enabled | [gdelt.md](gdelt.md) |
+| Finnhub | Enabled (primary news) | [finnhub.md](finnhub.md) |
+| Alpha Vantage | Enabled (fallback news) | [alphavantage.md](alphavantage.md) |
+| GDELT DOC 2.0 | Retired: headline-only; replaced by Finnhub | — |
 | Reddit communities | Disabled: policy pending (Slice 5) | — |
 | X accounts | Disabled: policy pending (Slice 5) | — |

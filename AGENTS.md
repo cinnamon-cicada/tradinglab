@@ -21,6 +21,11 @@ A place to experiment with, and validate, approaches to trading.
   its page exists under `docs/source-policies/`.
 - **Idempotent ingestion.** Content is upserted on `(source_id, external_id)` with a
   content hash, so re-fetching never duplicates and a changed item is updated in place.
+  An article already stored from another source (same canonical URL) is skipped.
+- **Primary/fallback sources.** News is ingested through `ingest_news`. Finnhub is the
+  primary source. Alpha Vantage runs only when Finnhub's report is not `ok`
+  (rate limited, backing off, failing). Each stays a separate source, so provenance
+  and health stay per-provider.
 - **Read stores.** The API reads only through the `ResearchStore` protocol
   (`apps/api/tradinglab_api/store.py`): `FixtureStore` for the prototype data set and
   `DatabaseStore` for ingested data. Shared ranking/filtering/pagination keeps them identical.

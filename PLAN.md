@@ -26,7 +26,7 @@ Industries are:
 Sources are:
 - Reddit Communities: r/stocks, r/investing, r/wallstreetbets, r/options, r/DayTrading, r/swingtrading, r/algorithmictrading, r/dividends, r/Bogleheads
 - X: @elonmusk, @TheRoaringKitty, @BillAckman, @CathieDWood, @ARKInvest, @jimcramer, @unusual_whales, @DeItaone, @FirstSquawk, @zerohedge, @BespokeInvest, @LizAnnSonders, @charliebilello, @AswathDamodaran, @CliffordAsness, @jposhaughnessy, @elerianm, @StockJabber, @MuddyWatersResearch, @TheBearCave_, @GavinSBaker, @realDonaldTrump
-- News articles: GDELT
+- News articles: Finnhub (primary), Alpha Vantage (fallback when Finnhub is rate limited or unavailable)
 
 
 THINKING....

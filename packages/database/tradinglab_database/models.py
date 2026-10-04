@@ -67,6 +67,7 @@ class ContentItem(Base):
     __table_args__ = (
         UniqueConstraint("source_id", "external_id", name="uq_content_source_external"),
         Index("ix_content_published", "published_at"),
+        Index("ix_content_url", "url"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -1,14 +1,31 @@
 """Source-adapter protocol, error taxonomy, and retry policy shared by every connector."""
 
+import hashlib
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 
 from tradinglab_core.schemas import FetchPage
+
+TRACKING_PREFIXES = ("utm_", "fbclid", "gclid", "mc_", "cmpid", "ocid")
+
+
+def canonical_url(url: str) -> str:
+    """Lower-case scheme/host, drop fragments, trailing slashes, and tracking parameters."""
+    parts = urlsplit(url.strip())
+    query = [(k, v) for k, v in parse_qsl(parts.query) if not k.lower().startswith(TRACKING_PREFIXES)]
+    path = parts.path.rstrip("/") or "/"
+    return urlunsplit((parts.scheme.lower() or "https", parts.netloc.lower(), path, urlencode(query), ""))
+
+
+def url_id(url: str) -> str:
+    """Stable external id for providers whose ids are not shared across endpoints."""
+    return hashlib.sha1(url.encode()).hexdigest()
 
 
 class SourceError(Exception):

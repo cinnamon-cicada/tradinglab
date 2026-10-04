@@ -2,13 +2,16 @@
 
 from datetime import UTC, datetime
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from tradinglab_api.db_store import DatabaseStore
 from tradinglab_api.main import create_app
+from tradinglab_connectors.base import RetryPolicy
+from tradinglab_connectors.finnhub import FinnhubAdapter
 from tradinglab_core.schemas import NarrativeDetail, SignalsResponse, TimelineResponse
-from tradinglab_worker.jobs import fetch_prices
+from tradinglab_worker.jobs import fetch_prices, ingest_source
 
 from .test_pipeline import DownProvider, run
 
@@ -38,7 +41,7 @@ def test_signals_rank_live_narratives(client):
 
 def test_detail_reaction_timeline_and_evidence_are_traceable(client):
     detail = NarrativeDetail.model_validate(client.get("/api/narratives/tsla").json())
-    assert detail.analysis_version == "p1+lex-1" and detail.entities[0].symbol == "TSLA"
+    assert detail.analysis_version == "p2+lex-1" and detail.entities[0].symbol == "TSLA"
     assert detail.reaction and detail.reaction.symbol == "TSLA"
     assert any(d.price_return is not None for d in detail.reaction.history)
 
@@ -59,16 +62,10 @@ def test_detail_reaction_timeline_and_evidence_are_traceable(client):
 
 
 def test_degraded_source_marks_signals_partial(settings, client):
-    import httpx
-
-    from tradinglab_connectors.base import RetryPolicy
-    from tradinglab_connectors.gdelt import GdeltAdapter
-    from tradinglab_worker.jobs import ingest_source
-
-    failing = GdeltAdapter(
-        httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503))), now=NOW
+    failing = FinnhubAdapter(
+        httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503))), "key", NOW
     )
-    ingest_source("news:gdelt", settings, failing, NOW, RetryPolicy(attempts=1))
+    ingest_source("news:finnhub", settings, failing, NOW, RetryPolicy(attempts=1))
     body = client.get("/api/signals?time_range=7d").json()
     assert "partial" in body["flags"] and all("partial" in n["flags"] for n in body["items"])
 

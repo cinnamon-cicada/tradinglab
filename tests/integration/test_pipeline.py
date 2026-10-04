@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 
 from tradinglab_analysis.sentiment import LexiconScorer
 from tradinglab_connectors.base import TransientError
-from tradinglab_connectors.gdelt import GdeltAdapter
+from tradinglab_connectors.finnhub import FinnhubAdapter
 from tradinglab_connectors.replay import replay_client
 from tradinglab_database.models import AnalysisResult, ContentItem, MetricBucket, Narrative, PriceBar
 from tradinglab_database.session import session_scope
@@ -37,7 +37,8 @@ def snapshot(settings):
 
 
 def run(settings):
-    ingest_source("news:gdelt", settings, GdeltAdapter(replay_client(settings.fixtures_dir), now=NOW), NOW)
+    adapter = FinnhubAdapter(replay_client(settings.fixtures_dir, "news:finnhub"), "key", now=NOW)
+    ingest_source("news:finnhub", settings, adapter, NOW)
     analyzed = analyze_pending(settings, SCORER)
     count = aggregate(settings, SCORER, NOW)
     return analyzed, count
@@ -45,14 +46,14 @@ def run(settings):
 
 def test_pipeline_produces_reproducible_traceable_narratives(settings):
     analyzed, count = run(settings)
-    assert analyzed == 40 and count >= 8
+    assert analyzed == 33 and count >= 8
     first = snapshot(settings)
     assert run(settings) == (0, count)  # nothing new to analyse; same narratives
     assert snapshot(settings) == first
     with session_scope(settings.database_url) as s:
-        assert s.scalar(select(func.count()).select_from(AnalysisResult)) == 40
+        assert s.scalar(select(func.count()).select_from(AnalysisResult)) == 33
         versions = set(s.scalars(select(MetricBucket.analysis_version)))
-        assert versions == {"p1+lex-1"}
+        assert versions == {"p2+lex-1"}
     ids = [n for n, _ in first[0]]
     assert {"nvda", "tsla", "aapl", "fed"} <= set(ids)
 

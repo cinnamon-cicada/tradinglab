@@ -1,5 +1,5 @@
 {
-  "version": "p1+lex-1",
+  "version": "p2+lex-1",
   "examples": 45,
   "entity_true_positives": 40,
   "entity_false_positives": 0,

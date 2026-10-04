@@ -22,6 +22,7 @@ class SourceStatus(StrEnum):
     degraded = "degraded"
     down = "down"
     disabled = "disabled"
+    idle = "idle"  # enabled but never attempted, e.g. a fallback that has not been needed
 
 
 class DataFlag(StrEnum):

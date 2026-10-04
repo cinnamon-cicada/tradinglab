@@ -21,6 +21,6 @@ def settings(tmp_path) -> Settings:
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     engine.dispose()
-    settings = Settings(database_url=TEST_URL, data_mode="database", connector_replay=True)
+    settings = Settings(database_url=TEST_URL, data_mode="database", connector_replay=True, _env_file=None)
     bootstrap(settings)
     return settings

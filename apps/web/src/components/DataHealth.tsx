@@ -9,6 +9,7 @@ const STATUS_STYLE = {
   degraded: "text-signal",
   down: "text-bear",
   disabled: "text-paper-faint",
+  idle: "text-paper-dim",
 } as const;
 
 export function DataHealth() {

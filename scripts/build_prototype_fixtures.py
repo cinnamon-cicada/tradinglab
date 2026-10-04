@@ -203,7 +203,7 @@ def build_narrative(spec: dict, rng: random.Random, active_sources: list) -> tup
                     source_name=src.name,
                     url=f"https://example.com/{src.kind.value}/{spec['id']}/{idx}",
                     author=None if src.kind == "news" else f"user{rng.randint(100, 999)}",
-                    title=text.capitalize() if src.kind == "news" else None,
+                    title=f"{text[0].upper()}{text[1:]}" if src.kind == "news" else None,
                     excerpt=f"{text[0].upper()}{text[1:]}. {spec['summary']}",
                     published_at=published,
                     sentiment=round(score, 3),

@@ -436,7 +436,7 @@ export interface components {
          * SourceStatus
          * @enum {string}
          */
-        SourceStatus: "ok" | "degraded" | "down" | "disabled";
+        SourceStatus: "ok" | "degraded" | "down" | "disabled" | "idle";
         /**
          * TimeRange
          * @enum {string}

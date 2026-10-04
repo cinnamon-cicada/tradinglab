@@ -3,7 +3,7 @@
 import hashlib
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import case, delete, func, literal_column, select
+from sqlalchemy import case, delete, func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -36,7 +36,12 @@ class CatalogRepository:
         self.session = session
 
     def sync(self) -> None:
-        """Upsert the curated catalog. Operator changes to `enabled`/`weight` are preserved."""
+        """Upsert the curated catalog. Operator changes to `enabled`/`weight` are preserved.
+
+        Sources dropped from the catalog are disabled, not deleted, so their items stay traceable.
+        """
+        keys = [s.key for s in SOURCES]
+        self.session.execute(update(Source).where(Source.id.not_in(keys)).values(enabled=False))
         for s in SOURCES:
             stmt = insert(Source).values(
                 id=s.key, kind=s.kind.value, name=s.name, weight=s.weight, enabled=s.enabled
@@ -132,6 +137,8 @@ class SourceRepository:
             failures = state.consecutive_failures if state else 0
             if not source.enabled:
                 status = SourceStatus.disabled
+            elif state is None or state.last_attempt_at is None:
+                status = SourceStatus.idle
             elif failures >= 3 or last_success is None and state and state.last_attempt_at:
                 status = SourceStatus.down
             elif failures or last_success is None or now - last_success > timedelta(hours=3):
@@ -162,9 +169,21 @@ class ContentRepository:
         self.session = session
 
     def upsert(self, source_id: str, items: list[ContentItemIn]) -> tuple[int, int]:
-        """Insert new items and update changed ones. Returns (new, updated); unchanged items are no-ops."""
+        """Insert new items and update changed ones. Returns (new, updated); unchanged items are no-ops.
+
+        An article already stored from another source (same canonical URL) is skipped, so a
+        fallback provider never double-counts what the primary already ingested.
+        """
+        urls = [str(i.url) for i in items]
+        elsewhere = set(
+            self.session.scalars(
+                select(ContentItem.url).where(ContentItem.url.in_(urls), ContentItem.source_id != source_id)
+            )
+        )
         new = updated = 0
         for item in items:
+            if str(item.url) in elsewhere:
+                continue
             digest = content_hash(item)
             values = dict(
                 source_id=source_id,

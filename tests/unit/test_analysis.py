@@ -43,7 +43,7 @@ def test_topics_and_versioned_analysis():
     assert assign_topics("Tesla faces NHTSA probe into robotaxi incidents")[:2] == ["regulation", "autonomy"]
     [result] = analyze(["Tesla deliveries beat estimates"], LEX)
     assert result.sentiment_label == 1 and result.mentions[0].entity.symbol == "TSLA"
-    assert analysis_version(LEX) == "p1+lex-1"
+    assert analysis_version(LEX) == "p2+lex-1"
 
 
 def test_claude_cli_scorer_parses_and_pins_version(monkeypatch):

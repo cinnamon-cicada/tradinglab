@@ -1335,7 +1335,8 @@
           "ok",
           "degraded",
           "down",
-          "disabled"
+          "disabled",
+          "idle"
         ],
         "title": "SourceStatus"
       },

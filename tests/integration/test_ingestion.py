@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -7,108 +7,173 @@ from sqlalchemy import func, select
 
 from tradinglab_api.db_store import DatabaseStore
 from tradinglab_api.main import create_app
-from tradinglab_connectors import gdelt
+from tradinglab_connectors.alphavantage import AlphaVantageAdapter
 from tradinglab_connectors.base import RetryPolicy
-from tradinglab_connectors.gdelt import GdeltAdapter
-from tradinglab_connectors.replay import gdelt_handler, replay_client
-from tradinglab_database.models import ContentItem, SourceState
+from tradinglab_connectors.finnhub import FinnhubAdapter
+from tradinglab_connectors.registry import build_adapter
+from tradinglab_connectors.replay import alphavantage_handler, finnhub_handler, replay_client
+from tradinglab_database.models import ContentItem, Source, SourceState
+from tradinglab_database.repositories import CatalogRepository
 from tradinglab_database.session import session_scope
-from tradinglab_worker.jobs import ingest_source
+from tradinglab_worker.jobs import ingest_news, ingest_source
 
 NOW = datetime(2026, 10, 3, 12, 0, tzinfo=UTC)
-NO_WAIT = RetryPolicy(attempts=3, base_delay=0, max_delay=0)
+NO_WAIT = RetryPolicy(attempts=1, base_delay=0, max_delay=0)
+FINNHUB_UNIQUE = 33  # 34 recorded entries, one a tracking-parameter duplicate; AMD/NVDA story served twice
+AV_TOTAL, AV_OVERLAP = 8, 3
 
 
-def count_items(settings) -> int:
+def count_items(settings, source=None) -> int:
     with session_scope(settings.database_url) as s:
-        return s.scalar(select(func.count()).select_from(ContentItem))
+        stmt = select(func.count()).select_from(ContentItem)
+        if source:
+            stmt = stmt.where(ContentItem.source_id == source)
+        return s.scalar(stmt)
 
 
-def replay_adapter(settings, now=NOW):
-    return GdeltAdapter(replay_client(settings.fixtures_dir), now=now)
+def finnhub(settings, now=NOW, handler=None):
+    client = httpx.Client(transport=httpx.MockTransport(handler)) if handler else None
+    return FinnhubAdapter(client or replay_client(settings.fixtures_dir, "news:finnhub"), "key", now=now)
 
 
-def test_ingest_is_idempotent_and_deduplicates(settings):
-    first = ingest_source("news:gdelt", settings, replay_adapter(settings), NOW, NO_WAIT)
-    # 41 recorded articles, one of which is a tracking-parameter duplicate.
-    assert (first.status, first.fetched, first.new) == ("ok", 41, 40)
-    second = ingest_source("news:gdelt", settings, replay_adapter(settings), NOW, NO_WAIT)
+def alphavantage(settings, now=NOW, handler=None):
+    client = httpx.Client(transport=httpx.MockTransport(handler)) if handler else None
+    return AlphaVantageAdapter(
+        client or replay_client(settings.fixtures_dir, "news:alphavantage"), "key", now=now
+    )
+
+
+def health(settings, now=NOW) -> dict:
+    client = TestClient(create_app(settings, DatabaseStore(settings, clock=lambda: now)))
+    return {h["id"]: h for h in client.get("/api/sources/health").json()["items"]}
+
+
+def test_finnhub_sweep_is_idempotent_and_deduplicates(settings):
+    first = ingest_source("news:finnhub", settings, finnhub(settings), NOW, NO_WAIT)
+    assert (first.status, first.new) == ("ok", FINNHUB_UNIQUE)
+    assert first.pages == 13  # 11 equities + general + crypto
+    second = ingest_source("news:finnhub", settings, finnhub(settings), NOW, NO_WAIT)
     assert (second.new, second.updated) == (0, 0)
-    assert count_items(settings) == 40
+    assert count_items(settings) == FINNHUB_UNIQUE
+    with session_scope(settings.database_url) as s:
+        item = s.scalars(select(ContentItem).where(ContentItem.title.like("Tesla faces NHTSA%"))).one()
+        assert (
+            item.text.startswith("The National Highway Traffic Safety Administration")
+            and item.author == "Reuters"
+        )
 
 
-def test_cursor_resumes_across_capped_pages(settings, monkeypatch):
-    monkeypatch.setattr(gdelt, "MAX_RECORDS", 15)
-    report = ingest_source("news:gdelt", settings, replay_adapter(settings), NOW, NO_WAIT)
-    assert report.pages >= 3 and report.new == 40
+def test_rate_limited_sweep_resumes_where_it_stopped(settings):
+    replay = finnhub_handler(settings.fixtures_dir)
+    calls = []
+
+    def limited_once(request):
+        calls.append(request.url.params.get("symbol") or request.url.params.get("category"))
+        if calls[-1] == "MSFT" and calls.count("MSFT") == 1:
+            return httpx.Response(429)
+        return replay(request)
+
+    first = ingest_source("news:finnhub", settings, finnhub(settings, handler=limited_once), NOW, NO_WAIT)
+    assert first.status == "rate_limited" and 0 < first.new < FINNHUB_UNIQUE
+    later = NOW + timedelta(minutes=10)  # past the backoff window
+    second = ingest_source("news:finnhub", settings, finnhub(settings, later, limited_once), later, NO_WAIT)
+    assert second.status == "ok" and first.new + second.new == FINNHUB_UNIQUE
+    assert calls.index("MSFT") > 0 and calls[calls.index("MSFT") + 1] == "MSFT"  # resumed at MSFT, not AAPL
+
+
+def test_falls_back_to_alpha_vantage_when_finnhub_runs_out(settings):
+    exhausted = finnhub(settings, handler=lambda r: httpx.Response(429))
+    adapters = {"news:finnhub": exhausted, "news:alphavantage": alphavantage(settings)}
+    primary, fallback = ingest_news(settings, adapters, NOW, NO_WAIT)
+    assert primary.status == "rate_limited"
+    assert (fallback.source_key, fallback.status, fallback.new) == ("news:alphavantage", "ok", AV_TOTAL)
+    # While Finnhub backs off, the next run goes straight to the fallback without calling Finnhub.
+    reports = ingest_news(settings, adapters, NOW + timedelta(seconds=30), NO_WAIT)
+    assert [r.status for r in reports] == ["backing_off", "ok"] and reports[1].new == 0
+
+    sources = health(settings)
+    assert sources["news:finnhub"]["status"] == "down" and "429" in sources["news:finnhub"]["last_error"]
+    assert sources["news:alphavantage"]["status"] == "ok"
+
+
+def test_healthy_finnhub_leaves_alpha_vantage_on_standby(settings):
+    adapters = {"news:finnhub": finnhub(settings), "news:alphavantage": alphavantage(settings)}
+    [report] = ingest_news(settings, adapters, NOW, NO_WAIT)
+    assert report.status == "ok"
+    sources = health(settings)
+    assert sources["news:alphavantage"]["status"] == "idle"
+    assert sources["news:finnhub"]["items_24h"] == FINNHUB_UNIQUE
+
+
+def test_fallback_does_not_duplicate_articles_the_primary_stored(settings):
+    ingest_source("news:finnhub", settings, finnhub(settings), NOW, NO_WAIT)
+    report = ingest_source("news:alphavantage", settings, alphavantage(settings), NOW, NO_WAIT)
+    assert report.new == AV_TOTAL - AV_OVERLAP
+    assert count_items(settings) == FINNHUB_UNIQUE + AV_TOTAL - AV_OVERLAP
+
+
+def test_alpha_vantage_quota_message_is_a_rate_limit(settings):
+    quota = (settings.fixtures_dir / "alphavantage" / "rate_limited.json").read_text()
+    adapter = alphavantage(settings, handler=lambda r: httpx.Response(200, text=quota))
+    report = ingest_source("news:alphavantage", settings, adapter, NOW, NO_WAIT)
+    assert report.status == "rate_limited"
+    with session_scope(settings.database_url) as s:
+        assert s.get(SourceState, "news:alphavantage").backoff_until == NOW + timedelta(hours=1)
+
+
+def test_alpha_vantage_resumes_from_cursor(settings):
+    replay = alphavantage_handler(settings.fixtures_dir)
+    seen = []
+
+    def record(request):
+        seen.append(request.url.params["time_from"])
+        return replay(request)
+
+    ingest_source("news:alphavantage", settings, alphavantage(settings, handler=record), NOW, NO_WAIT)
+    again = ingest_source("news:alphavantage", settings, alphavantage(settings, handler=record), NOW, NO_WAIT)
+    assert again.new == 0 and seen[1] > seen[0]
 
 
 def test_changed_item_is_updated_not_duplicated(settings):
-    ingest_source("news:gdelt", settings, replay_adapter(settings), NOW, NO_WAIT)
-    handler = gdelt_handler(settings.fixtures_dir)
+    ingest_source("news:finnhub", settings, finnhub(settings), NOW, NO_WAIT)
+    replay = finnhub_handler(settings.fixtures_dir)
 
     def edited(request):
-        body = handler(request).json()
-        body["articles"][-1]["title"] += " (updated)"
+        body = replay(request).json()
+        for article in body:
+            if article["headline"].startswith("Tesla faces"):
+                article["summary"] += " The company said it is cooperating."
         return httpx.Response(200, json=body)
 
-    adapter = GdeltAdapter(httpx.Client(transport=httpx.MockTransport(edited)), now=NOW)
-    with session_scope(settings.database_url) as s:  # force a re-read of the whole window
-        s.get(SourceState, "news:gdelt").cursor = None
-    report = ingest_source("news:gdelt", settings, adapter, NOW, NO_WAIT)
+    with session_scope(settings.database_url) as s:  # force a full re-sweep
+        s.get(SourceState, "news:finnhub").cursor = None
+    report = ingest_source("news:finnhub", settings, finnhub(settings, handler=edited), NOW, NO_WAIT)
     assert (report.new, report.updated) == (0, 1)
-    assert count_items(settings) == 40
+    assert count_items(settings) == FINNHUB_UNIQUE
 
 
-def test_transient_failures_retry_with_provider_backoff(settings, monkeypatch):
-    calls = {"n": 0}
-    throttled = (settings.fixtures_dir / "gdelt" / "throttled.txt").read_text()
-
-    def flaky(request):
-        calls["n"] += 1
-        return (
-            httpx.Response(200, text=throttled)
-            if calls["n"] < 3
-            else gdelt_handler(settings.fixtures_dir)(request)
-        )
-
-    adapter = GdeltAdapter(httpx.Client(transport=httpx.MockTransport(flaky)), now=NOW)
-    sleeps = []
-    monkeypatch.setattr("tradinglab_connectors.base.time.sleep", sleeps.append)
-    report = ingest_source(
-        "news:gdelt", settings, adapter, NOW, RetryPolicy(attempts=3, base_delay=0, max_delay=10)
-    )
-    assert report.status == "ok" and calls["n"] == 3 and sleeps == [5.0, 5.0]
-
-
-@pytest.mark.parametrize(
-    ("response", "status"),
-    [(httpx.Response(503), "degraded"), (httpx.Response(401, text="nope"), "degraded")],
-)
-def test_failures_are_visible_in_data_health(settings, response, status):
-    adapter = GdeltAdapter(httpx.Client(transport=httpx.MockTransport(lambda r: response)), now=NOW)
-    report = ingest_source("news:gdelt", settings, adapter, NOW, NO_WAIT)
+@pytest.mark.parametrize("response", [httpx.Response(503), httpx.Response(401, text="Invalid API key")])
+def test_failures_are_visible_in_data_health(settings, response):
+    adapter = finnhub(settings, handler=lambda r: response)
+    report = ingest_source("news:finnhub", settings, adapter, NOW, NO_WAIT)
     assert report.status == "error"
-    # A source in backoff is skipped rather than hammered.
-    assert ingest_source("news:gdelt", settings, adapter, NOW, NO_WAIT).status == "backing_off"
-
-    client = TestClient(create_app(settings, DatabaseStore(settings, clock=lambda: NOW)))
-    health = {h["id"]: h for h in client.get("/api/sources/health").json()["items"]}
-    gd = health["news:gdelt"]
-    assert gd["error_count_24h"] == 1 and gd["last_error"] and gd["status"] in {"down", status}
-    assert health["reddit:stocks"]["status"] == "disabled"
+    assert ingest_source("news:finnhub", settings, adapter, NOW, NO_WAIT).status == "backing_off"
+    sources = health(settings)
+    assert sources["news:finnhub"]["error_count_24h"] == 1 and sources["news:finnhub"]["last_error"]
+    assert sources["reddit:stocks"]["status"] == "disabled"
 
 
-def test_health_reports_freshness_after_success(settings):
-    ingest_source("news:gdelt", settings, replay_adapter(settings), NOW, NO_WAIT)
-    client = TestClient(create_app(settings, DatabaseStore(settings, clock=lambda: NOW)))
-    gd = next(h for h in client.get("/api/sources/health").json()["items"] if h["id"] == "news:gdelt")
-    assert gd["last_success_at"] and gd["items_24h"] == 40 and gd["error_count_24h"] == 0
-    assert gd["lag_minutes"] is not None and gd["lag_minutes"] >= 0
+def test_missing_api_key_is_reported_not_crashed(settings):
+    live = settings.model_copy(update={"connector_replay": False, "finnhub_api_key": None})
+    report = ingest_source("news:finnhub", live, build_adapter("news:finnhub", live), NOW, NO_WAIT)
+    assert report.status == "error" and "TL_FINNHUB_API_KEY" in report.error
 
 
-def test_unknown_source_has_no_adapter(settings):
-    from tradinglab_connectors.registry import build_adapter
-
+def test_retired_sources_are_disabled_and_unknown_sources_have_no_adapter(settings):
+    with session_scope(settings.database_url) as s:
+        s.add(Source(id="news:gdelt", kind="news", name="GDELT", weight=1.0, enabled=True))
+    with session_scope(settings.database_url) as s:
+        CatalogRepository(s).sync()
+        assert s.get(Source, "news:gdelt").enabled is False
     with pytest.raises(LookupError):
         build_adapter("x:elonmusk", settings)

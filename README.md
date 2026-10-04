@@ -27,10 +27,14 @@ make web            # http://localhost:3000
 
 ## With live data
 
+Put the news API keys in `.env` (see `.env.example`). Finnhub is the primary source.
+Alpha Vantage is used only when Finnhub is rate limited or failing.
+
 ```bash
 make services       # PostgreSQL + Redis via docker compose
 uv run alembic upgrade head
 uv run tradinglab-worker run-once   # ingest, analyse, aggregate
+TL_CONNECTOR_REPLAY=true uv run tradinglab-worker run-once   # same, from recorded fixtures
 make api
 ```
 

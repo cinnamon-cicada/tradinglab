@@ -20,6 +20,7 @@ through `/api/narratives/{id}/evidence`.
 
 - `stale`: nothing new for longer than `TL_STALE_AFTER_MINUTES` (default 180).
 - `partial`: an enabled source is degraded or down, so the window may be missing data.
+  An idle fallback source does not count.
 - `low_confidence`: confidence below 0.5.
 
 ## Sentiment vs. market reaction (PLAN §1.3)

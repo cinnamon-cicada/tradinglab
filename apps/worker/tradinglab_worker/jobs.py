@@ -100,7 +100,8 @@ def ingest_source(
                     break
             sources.finish_run(run, now, cursor)
         except SourceError as exc:
-            report.status, report.error = "error", str(exc)
+            report.status = "rate_limited" if isinstance(exc, RateLimitedError) else "error"
+            report.error = str(exc)
             log.warning("ingest %s failed: %s", source_key, exc)
             sources.finish_run(
                 run,
@@ -110,6 +111,32 @@ def ingest_source(
                 backoff=backoff_for(state.consecutive_failures + 1, exc),
             )
     return report
+
+
+NEWS_PRIMARY = "news:finnhub"
+NEWS_FALLBACK = "news:alphavantage"
+
+
+def ingest_news(
+    settings: Settings | None = None,
+    adapters: dict[str, SourceAdapter] | None = None,
+    now: datetime | None = None,
+    policy: RetryPolicy = DEFAULT_RETRY,
+) -> list[IngestReport]:
+    """Ingest Finnhub; when it is rate limited, backing off, or failing, use Alpha Vantage instead."""
+    adapters = adapters or {}
+    primary = ingest_source(NEWS_PRIMARY, settings, adapters.get(NEWS_PRIMARY), now, policy)
+    if primary.status == "ok":
+        return [primary]
+    log.info("falling back to %s: %s is %s", NEWS_FALLBACK, NEWS_PRIMARY, primary.status)
+    return [primary, ingest_source(NEWS_FALLBACK, settings, adapters.get(NEWS_FALLBACK), now, policy)]
+
+
+def analysis_text(item) -> str:
+    """Headline plus body/summary when the provider supplies one."""
+    if item.title and item.text and item.text != item.title:
+        return f"{item.title}. {item.text}"
+    return item.title or item.text
 
 
 def analyze_pending(
@@ -126,7 +153,7 @@ def analyze_pending(
             items = repo.pending(version, batch_size)
             if not items:
                 return total
-            results = analyze([i.title or i.text for i in items], scorer)
+            results = analyze([analysis_text(i) for i in items], scorer)
             for item, result in zip(items, results, strict=True):
                 repo.save(item.id, version, result)
             total += len(items)

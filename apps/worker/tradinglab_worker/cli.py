@@ -23,7 +23,7 @@ QUEUE = "tradinglab"
 def run_pipeline() -> dict:
     jobs.bootstrap()
     return {
-        "ingest": [asdict(jobs.ingest_source("news:gdelt"))],
+        "ingest": [asdict(r) for r in jobs.ingest_news()],
         "analyzed": jobs.analyze_pending(),
         "narratives": jobs.aggregate(),
         "prices": jobs.fetch_prices(),
@@ -39,6 +39,8 @@ def main() -> None:
     sub.add_parser("work")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # httpx logs full request URLs at INFO; Alpha Vantage requires its key in the query string.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     settings = get_settings()
 
     if args.command == "run-once":

@@ -1,5 +1,5 @@
 {
-  "version": "p1+claude-cli-default-5cf75ba0",
+  "version": "p2+claude-cli-default-5cf75ba0",
   "examples": 45,
   "entity_true_positives": 40,
   "entity_false_positives": 0,
@@ -13,24 +13,24 @@
   "calibration": [
     {
       "bin": "0.4-0.6",
-      "n": 1,
+      "n": 2,
       "confidence": 0.5,
       "accuracy": 1.0
     },
     {
       "bin": "0.6-0.8",
-      "n": 12,
-      "confidence": 0.708,
+      "n": 14,
+      "confidence": 0.7,
       "accuracy": 1.0
     },
     {
       "bin": "0.8-1.0",
-      "n": 32,
-      "confidence": 0.859,
+      "n": 29,
+      "confidence": 0.864,
       "accuracy": 1.0
     }
   ],
-  "expected_calibration_error": 0.189,
+  "expected_calibration_error": 0.203,
   "failures": [
     {
       "text": "Treasury yields fall as rate-cut bets rise after soft jobs report",
@@ -42,7 +42,7 @@
         "tlt"
       ],
       "expected_sentiment": 1,
-      "sentiment": 0.45
+      "sentiment": 0.5
     }
   ]
 }

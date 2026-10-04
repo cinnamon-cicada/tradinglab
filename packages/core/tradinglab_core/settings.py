@@ -17,7 +17,10 @@ class Settings(BaseSettings):
     fixtures_dir: Path = REPO_ROOT / "tests" / "fixtures"
     # Serve connectors from recorded fixtures instead of the network (local development).
     connector_replay: bool = False
-    max_pages_per_run: int = 10
+    # A Finnhub sweep is one request per equity plus two market feeds.
+    max_pages_per_run: int = 25
+    finnhub_api_key: str | None = None
+    alphavantage_api_key: str | None = None
     sentiment_backend: Literal["lexicon", "claude_cli"] = "lexicon"
     claude_cli_model: str | None = None
     # Price data falls back to recorded fixtures when the live provider is unreachable.

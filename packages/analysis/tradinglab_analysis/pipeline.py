@@ -6,7 +6,8 @@ from tradinglab_analysis.entities import Mention, resolve
 from tradinglab_analysis.sentiment import SentimentScorer, label
 from tradinglab_analysis.topics import assign_topics
 
-PIPELINE_VERSION = "p1"
+# p2: analyse headline plus provider summary instead of the headline alone.
+PIPELINE_VERSION = "p2"
 
 
 @dataclass(frozen=True)

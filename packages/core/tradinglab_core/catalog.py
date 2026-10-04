@@ -71,7 +71,9 @@ class EntityDef:
 
 
 SOURCES: list[SourceDef] = [
-    SourceDef("news:gdelt", SourceKind.news, "GDELT"),
+    SourceDef("news:finnhub", SourceKind.news, "Finnhub"),
+    # Fallback: ingested only when Finnhub is rate limited or unavailable.
+    SourceDef("news:alphavantage", SourceKind.news, "Alpha Vantage"),
     *(
         SourceDef(f"reddit:{c.lower()}", SourceKind.reddit, f"r/{c}", enabled=False)
         for c in REDDIT_COMMUNITIES
