@@ -31,6 +31,7 @@ Put the news API keys in `.env` (see `.env.example`). Finnhub is the primary sou
 Alpha Vantage is used only when Finnhub is rate limited or failing.
 
 ```bash
+cp .env.example .env   # then fill in TL_FINNHUB_API_KEY and TL_ALPHAVANTAGE_API_KEY
 make services       # PostgreSQL + Redis via docker compose
 uv run alembic upgrade head
 uv run tradinglab-worker run-once   # ingest, analyse, aggregate
