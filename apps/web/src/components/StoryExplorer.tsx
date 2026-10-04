@@ -55,7 +55,7 @@ export function StoryExplorer({ id }: { id: string }) {
   return (
     <article aria-labelledby="story-title">
       <nav aria-label="Breadcrumb" className="mb-3 font-mono text-xs text-paper-faint">
-        <Link href="/" className="hover:text-signal">
+        <Link href="/signals" className="hover:text-signal">
           ← Signal Board
         </Link>
       </nav>
@@ -70,7 +70,7 @@ export function StoryExplorer({ id }: { id: string }) {
             {n.entities.map((e) => (
               <Link
                 key={e.id}
-                href={`/?asset=${e.symbol}`}
+                href={`/signals?asset=${e.symbol}`}
                 className="border border-ink-600 px-1.5 py-0.5 font-mono hover:border-signal hover:text-signal"
                 title={`${e.name} — show all narratives for ${e.symbol}`}
               >

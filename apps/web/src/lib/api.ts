@@ -9,6 +9,9 @@ export type EvidenceItem = Schemas["EvidenceItem"];
 export type DataFlag = Schemas["DataFlag"];
 export type TimeRange = Schemas["TimeRange"];
 export type RankMetric = Schemas["RankMetric"];
+export type MarketOverview = Schemas["MarketOverview"];
+export type TickerItem = Schemas["TickerItem"];
+export type MarketRange = "7d" | "30d";
 export type SignalParams = NonNullable<operations["signals_api_signals_get"]["parameters"]["query"]>;
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -91,5 +94,14 @@ export function useSourceHealth() {
     queryKey: ["health"],
     queryFn: () => get<Schemas["SourceHealthResponse"]>("/api/sources/health"),
     refetchInterval: 30_000,
+  });
+}
+
+export function useMarket(timeRange: MarketRange) {
+  return useQuery({
+    queryKey: ["market", timeRange],
+    queryFn: () => get<MarketOverview>("/api/market", { time_range: timeRange }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
   });
 }

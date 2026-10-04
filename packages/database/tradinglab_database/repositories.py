@@ -447,3 +447,27 @@ class ReadRepository:
             ):
                 symbols.setdefault(item_id, []).append(symbol)
         return [(item, result, source, sorted(symbols.get(item.id, []))) for item, result, source in rows]
+
+    def daily_sentiment(
+        self, start: datetime, end: datetime, version: str, min_relevance: float
+    ) -> dict[date, tuple[float, int]]:
+        """Source-weighted mean sentiment and item count per UTC day across all relevant items."""
+        day = func.date(func.timezone("UTC", ContentItem.published_at))
+        stmt = (
+            select(
+                day,
+                func.sum(AnalysisResult.sentiment * Source.weight) / func.sum(Source.weight),
+                func.count(),
+            )
+            .join(AnalysisResult, AnalysisResult.content_item_id == ContentItem.id)
+            .join(Source, Source.id == ContentItem.source_id)
+            .where(
+                AnalysisResult.analysis_version == version,
+                AnalysisResult.relevance >= min_relevance,
+                ContentItem.published_at >= start,
+                ContentItem.published_at < end,
+                ~ContentItem.deleted,
+            )
+            .group_by(day)
+        )
+        return {d: (float(score), count) for d, score, count in self.session.execute(stmt)}

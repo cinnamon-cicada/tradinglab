@@ -5,12 +5,13 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Tradinglab — Signal Board",
+  title: "Tradinglab — Main Chart",
   description: "Explorable market narratives from news and social discussion. An analysis aid, not advice.",
 };
 
 const NAV = [
-  { href: "/", label: "Signal Board" },
+  { href: "/", label: "Main Chart" },
+  { href: "/signals", label: "Signal Board" },
   { href: "/health", label: "Data Health" },
 ];
 

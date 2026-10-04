@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("ranks narratives and keeps filters in the URL", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/signals");
   await expect(page.getByRole("heading", { name: "Emerging narratives" })).toBeVisible();
   const rows = page.getByRole("main").getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) });
   await expect(rows).toHaveCount(9);
@@ -17,7 +17,7 @@ test("ranks narratives and keeps filters in the URL", async ({ page }) => {
 });
 
 test("switches between list, momentum map and timeline views", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/signals");
   await page.getByRole("button", { name: "Momentum map" }).click();
   await expect(page).toHaveURL(/view=map/);
   await expect(page.getByRole("img", { name: /Momentum versus sentiment/ })).toBeVisible();
@@ -26,7 +26,7 @@ test("switches between list, momentum map and timeline views", async ({ page }) 
 });
 
 test("shows an empty state when filters exclude everything", async ({ page }) => {
-  await page.goto("/?asset=ZZZZ");
+  await page.goto("/signals?asset=ZZZZ");
   await expect(page.getByText("No narratives match these filters.")).toBeVisible();
 });
 
@@ -39,7 +39,7 @@ test("shows a loading state, then a recoverable error when the API fails", async
     }
     return route.fallback();
   });
-  await page.goto("/");
+  await page.goto("/signals");
   await expect(page.getByRole("status", { name: "Loading signals" })).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Signals are temporarily unavailable" })).toBeVisible({
     timeout: 15_000,
@@ -50,7 +50,7 @@ test("shows a loading state, then a recoverable error when the API fails", async
 });
 
 test("is keyboard navigable into a narrative", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/signals");
   await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
@@ -62,7 +62,7 @@ test("is keyboard navigable into a narrative", async ({ page }) => {
 });
 
 test("has no serious accessibility violations", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/signals");
   await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);

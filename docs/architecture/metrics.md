@@ -34,3 +34,17 @@ The summary reports the hit rate over directional days and the Pearson correlati
 between daily score and same-day return. These figures are descriptive. Validating
 them as predictive (next-day returns, controls, significance) is a separate research
 step.
+
+## Main chart (home page)
+
+The home page applies the same comparison to the whole market. For each UTC day,
+every analysed item with entity relevance ≥ 0.6 is pooled, regardless of narrative,
+into one source-weighted mean sentiment and daily signal. That signal is paired with
+the S&P 500 (SPY) close-to-close return. Price and sentiment are drawn as two
+stacked panels on one time axis, not on a dual-axis chart. The sentiment panel is
+scaled symmetrically around zero and always shows the ±0.15 signal thresholds.
+
+The ticker tape lists every tracked non-macro asset with its latest close,
+close-to-close change, and 24-hour narrative signal. It links to that asset's
+narrative when one exists. The tape pauses on hover or keyboard focus. With
+reduced motion it becomes a static strip the reader scrolls.

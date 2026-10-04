@@ -4,18 +4,23 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 
+from tradinglab_analysis.aggregate import RELEVANCE_THRESHOLD
 from tradinglab_analysis.reaction import daily_reaction, summarize
 from tradinglab_analysis.sentiment import label
 from tradinglab_api.store import RANGE_HOURS, NotFoundError, SignalQuery
+from tradinglab_core.catalog import ENTITIES_BY_ID
 from tradinglab_core.schemas import (
     DataFlag,
     EntityRef,
     EvidenceItem,
+    MarketOverview,
     NarrativeDetail,
     NarrativeMetrics,
+    PricePoint,
     ReactionSummary,
     SourceHealthItem,
     SourceStatus,
+    TickerItem,
     TimelineBucket,
     TimeRange,
 )
@@ -25,6 +30,7 @@ from tradinglab_database.repositories import PriceRepository, ReadRepository, So
 from tradinglab_database.session import session_scope
 
 SPARK_POINTS = 8
+MARKET_ENTITY = "spy"
 MIN_CONFIDENT_ITEMS = 5
 REACTION_DAYS = 30
 
@@ -225,6 +231,55 @@ class DatabaseStore:
     def entities(self) -> list[EntityRef]:
         with session_scope(self.url) as session:
             return [entity_ref(e) for e in ReadRepository(session).entities()]
+
+    def market(self, start: date) -> MarketOverview:
+        benchmark = ENTITIES_BY_ID[MARKET_ENTITY]
+        now = self.now()
+        with session_scope(self.url) as session:
+            repo = ReadRepository(session)
+            prices = PriceRepository(session)
+            narratives = repo.narratives()
+            unhealthy = self._unhealthy(session)
+            closes: dict[date, float] = {}
+            history = []
+            flags = [DataFlag.partial] if unhealthy else []
+            if narratives:
+                version = narratives[0].analysis_version
+                since = datetime.combine(start, datetime.min.time(), UTC)
+                daily = repo.daily_sentiment(since, now, version, RELEVANCE_THRESHOLD)
+                # One extra week of closes so the first day with sentiment still has a prior close.
+                closes = prices.closes(benchmark.market_symbol, start - timedelta(days=7), now.date())
+                history = daily_reaction(benchmark.market_symbol, daily, closes)
+                if now - max(n.last_seen_at for n in narratives) > self.stale_after:
+                    flags.append(DataFlag.stale)
+            current = {n.id: n for n in self._build(repo, narratives, 24, unhealthy)}
+            tickers = []
+            for entity in repo.entities():
+                if entity.kind == "macro":
+                    continue
+                recent = prices.closes(entity.price_symbol, now.date() - timedelta(days=14), now.date())
+                days = sorted(recent)
+                narrative = current.get(entity.id)
+                tickers.append(
+                    TickerItem(
+                        symbol=entity.symbol,
+                        name=entity.name,
+                        narrative_id=narrative.id if narrative else None,
+                        close=recent[days[-1]] if days else None,
+                        change=round(recent[days[-1]] / recent[days[-2]] - 1, 4) if len(days) > 1 else None,
+                        sentiment=narrative.metrics.sentiment if narrative else None,
+                        signal=narrative.daily_signal if narrative else None,
+                    )
+                )
+        return MarketOverview(
+            generated_at=now,
+            symbol=benchmark.market_symbol,
+            name=benchmark.name,
+            closes=[PricePoint(day=d, close=c) for d, c in sorted(closes.items()) if d >= start],
+            reaction=summarize(benchmark.market_symbol, history),
+            tickers=tickers,
+            flags=flags,
+        )
 
     def source_health(self) -> list[SourceHealthItem]:
         with session_scope(self.url) as session:

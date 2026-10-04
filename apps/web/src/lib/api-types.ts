@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Market */
+        get: operations["market_api_market_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/health": {
         parameters: {
             query?: never;
@@ -212,6 +229,28 @@ export interface components {
             /** Count */
             count?: number | null;
         };
+        /**
+         * MarketOverview
+         * @description Main chart: market-wide daily sentiment against the benchmark index, plus the ticker tape.
+         */
+        MarketOverview: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** Closes */
+            closes: components["schemas"]["PricePoint"][];
+            reaction: components["schemas"]["ReactionSummary"];
+            /** Tickers */
+            tickers: components["schemas"]["TickerItem"][];
+            /** Flags */
+            flags: components["schemas"]["DataFlag"][];
+        };
         /** NarrativeDetail */
         NarrativeDetail: {
             /** Id */
@@ -316,6 +355,16 @@ export interface components {
             source_mix: {
                 [key: string]: number;
             };
+        };
+        /** PricePoint */
+        PricePoint: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Close */
+            close: number;
         };
         /**
          * RankMetric
@@ -437,6 +486,32 @@ export interface components {
          * @enum {string}
          */
         SourceStatus: "ok" | "degraded" | "down" | "disabled" | "idle";
+        /** TickerItem */
+        TickerItem: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /**
+             * Narrative Id
+             * @description Narrative to open, when the asset has one in the last 24h.
+             */
+            narrative_id: string | null;
+            /** Close */
+            close: number | null;
+            /**
+             * Change
+             * @description Latest close-to-close return.
+             */
+            change: number | null;
+            /**
+             * Sentiment
+             * @description Narrative sentiment over the last 24h.
+             */
+            sentiment: number | null;
+            /** Signal */
+            signal: number | null;
+        };
         /**
          * TimeRange
          * @enum {string}
@@ -721,6 +796,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntitySearchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    market_api_market_get: {
+        parameters: {
+            query?: {
+                time_range?: "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketOverview"];
                 };
             };
             /** @description Bad Request */

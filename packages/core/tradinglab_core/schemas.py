@@ -157,6 +157,33 @@ class ReactionSummary(BaseModel):
     history: list[ReactionDay]
 
 
+class PricePoint(BaseModel):
+    day: date
+    close: float
+
+
+class TickerItem(BaseModel):
+    symbol: str
+    name: str
+    narrative_id: str | None = Field(description="Narrative to open, when the asset has one in the last 24h.")
+    close: float | None
+    change: float | None = Field(description="Latest close-to-close return.")
+    sentiment: float | None = Field(description="Narrative sentiment over the last 24h.")
+    signal: int | None = Field(ge=-1, le=1)
+
+
+class MarketOverview(BaseModel):
+    """Main chart: market-wide daily sentiment against the benchmark index, plus the ticker tape."""
+
+    generated_at: AwareDatetime
+    symbol: str
+    name: str
+    closes: list[PricePoint]
+    reaction: ReactionSummary
+    tickers: list[TickerItem]
+    flags: list[DataFlag]
+
+
 class NarrativeDetail(NarrativeSummary):
     summary: str
     baseline_attention: float = Field(description="Mean attention per bucket over the baseline.")

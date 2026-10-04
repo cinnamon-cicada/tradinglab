@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -24,6 +24,7 @@ from tradinglab_core.schemas import (
     EntitySearchResponse,
     ErrorEnvelope,
     EvidenceResponse,
+    MarketOverview,
     NarrativeDetail,
     RankMetric,
     SignalsResponse,
@@ -158,6 +159,11 @@ def create_app(settings: Settings | None = None, store: ResearchStore | None = N
         needle = q.lower()
         hits = [e for e in store.entities() if needle in e.symbol.lower() or needle in e.name.lower()]
         return EntitySearchResponse(items=hits[:20])
+
+    @app.get("/api/market", response_model=MarketOverview, responses=ERROR_RESPONSES)
+    def market(store: StoreDep, time_range: Literal["7d", "30d"] = "30d") -> MarketOverview:
+        days = RANGE_HOURS[TimeRange(time_range)] // 24
+        return store.market(store.now().date() - timedelta(days=days - 1))
 
     @app.get("/api/sources/health", response_model=SourceHealthResponse)
     def sources_health(store: StoreDep) -> SourceHealthResponse:

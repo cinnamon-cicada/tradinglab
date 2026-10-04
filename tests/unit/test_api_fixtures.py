@@ -1,6 +1,6 @@
 """Contract tests for the API served from the prototype fixture data set."""
 
-from tradinglab_core.schemas import SignalsResponse
+from tradinglab_core.schemas import MarketOverview, SignalsResponse
 
 
 def test_signals_ranked_by_requested_metric(fixture_client):
@@ -50,3 +50,14 @@ def test_entity_search_and_health(fixture_client):
     assert [h["symbol"] for h in hits] == ["NVDA"]
     health = fixture_client.get("/api/sources/health").json()["items"]
     assert {h["status"] for h in health} >= {"ok", "degraded"}
+
+
+def test_market_overview_drives_the_main_chart(fixture_client):
+    month = MarketOverview.model_validate(fixture_client.get("/api/market").json())
+    assert month.symbol == "SPY" and month.closes and month.reaction.history
+    assert all(d.symbol == "SPY" for d in month.reaction.history)
+    assert {t.symbol for t in month.tickers} >= {"NVDA", "TSLA"}
+    assert all(t.narrative_id for t in month.tickers)
+    week = fixture_client.get("/api/market?time_range=7d").json()
+    assert len(week["closes"]) <= 7 and week["reaction"]["days"] <= 7
+    assert fixture_client.get("/api/market?time_range=24h").status_code == 422

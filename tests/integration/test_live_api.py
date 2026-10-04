@@ -10,7 +10,7 @@ from tradinglab_api.db_store import DatabaseStore
 from tradinglab_api.main import create_app
 from tradinglab_connectors.base import RetryPolicy
 from tradinglab_connectors.finnhub import FinnhubAdapter
-from tradinglab_core.schemas import NarrativeDetail, SignalsResponse, TimelineResponse
+from tradinglab_core.schemas import MarketOverview, NarrativeDetail, SignalsResponse, TimelineResponse
 from tradinglab_worker.jobs import fetch_prices, ingest_source
 
 from .test_pipeline import DownProvider, run
@@ -73,3 +73,15 @@ def test_degraded_source_marks_signals_partial(settings, client):
 def test_missing_narrative_and_entities(client):
     assert client.get("/api/narratives/nope").status_code == 404
     assert [e["symbol"] for e in client.get("/api/entities/search?q=tes").json()["items"]] == ["TSLA"]
+
+
+def test_market_overview_from_stored_analysis_and_prices(client):
+    body = MarketOverview.model_validate(client.get("/api/market?time_range=7d").json())
+    assert body.symbol == "SPY" and body.name == "S&P 500"
+    history = body.reaction.history
+    assert history and sum(d.items for d in history) > 0
+    assert any(d.price_return is not None for d in history)
+    assert body.closes and all(p.close > 0 for p in body.closes)
+    tickers = {t.symbol: t for t in body.tickers}
+    assert "FOMC" not in tickers  # macro entities trade through a proxy, not on the tape
+    assert tickers["NVDA"].close and tickers["NVDA"].change is not None

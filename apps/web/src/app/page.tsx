@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import { SignalBoard } from "@/components/SignalBoard";
+import { MainChart } from "@/components/MainChart";
 import { Skeleton } from "@/components/States";
 
 export default function Home() {
   return (
-    <Suspense fallback={<Skeleton label="Loading signals" />}>
-      <SignalBoard />
+    <Suspense fallback={<Skeleton label="Loading main chart" />}>
+      <MainChart />
     </Suspense>
   );
 }

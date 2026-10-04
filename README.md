@@ -10,7 +10,7 @@ plan and [AGENTS.md](AGENTS.md) for architectural patterns.
 
 ```text
 apps/api        FastAPI HTTP contracts (tradinglab_api)
-apps/web        Next.js Signal Board, Story Explorer, Data Health
+apps/web        Next.js Main Chart (home), Signal Board, Story Explorer, Data Health
 apps/worker     Scheduled ingestion and analysis jobs (tradinglab_worker)
 packages/core   Pydantic contracts, catalog of sources/entities, settings
 packages/*      analysis pipeline, source connectors, database layer

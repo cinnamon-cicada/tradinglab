@@ -8,16 +8,18 @@ import base64
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
+from tradinglab_analysis.reaction import summarize
 from tradinglab_core.schemas import (
     DataFlag,
     EntityRef,
     EvidenceItem,
     FilterMetadata,
     FilterOption,
+    MarketOverview,
     NarrativeDetail,
     NarrativeSummary,
     RankMetric,
@@ -58,6 +60,7 @@ class ResearchStore(Protocol):
     def evidence(self, narrative_id: str, before: datetime | None) -> list[EvidenceItem]: ...
     def entities(self) -> list[EntityRef]: ...
     def source_health(self) -> list[SourceHealthItem]: ...
+    def market(self, start: date) -> MarketOverview: ...
 
 
 def encode_cursor(offset: int) -> str:
@@ -151,6 +154,17 @@ def rollup_daily(buckets: list[TimelineBucket]) -> list[TimelineBucket]:
     return out
 
 
+def trim_market(overview: MarketOverview, start: date) -> MarketOverview:
+    """Restrict the main chart to days on or after ``start`` and recompute its summary."""
+    history = [d for d in overview.reaction.history if d.day >= start]
+    return overview.model_copy(
+        update={
+            "closes": [p for p in overview.closes if p.day >= start],
+            "reaction": summarize(overview.symbol, history),
+        }
+    )
+
+
 def coverage_flags(
     store: ResearchStore, start: datetime, buckets: list[TimelineBucket], stale_after: timedelta
 ) -> list[DataFlag]:
@@ -174,6 +188,7 @@ class FixtureStore:
         }
         self._evidence = {k: [EvidenceItem.model_validate(e) for e in v] for k, v in data["evidence"].items()}
         self._health = [SourceHealthItem.model_validate(h) for h in data["health"]]
+        self._market = MarketOverview.model_validate(data["market"])
 
     def now(self) -> datetime:
         return self._now
@@ -201,3 +216,6 @@ class FixtureStore:
 
     def source_health(self) -> list[SourceHealthItem]:
         return self._health
+
+    def market(self, start: date) -> MarketOverview:
+        return trim_market(self._market, start)

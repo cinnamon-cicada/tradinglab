@@ -451,6 +451,70 @@
         }
       }
     },
+    "/api/market": {
+      "get": {
+        "summary": "Market",
+        "operationId": "market_api_market_get",
+        "parameters": [
+          {
+            "name": "time_range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "7d",
+                "30d"
+              ],
+              "type": "string",
+              "default": "30d",
+              "title": "Time Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/sources/health": {
       "get": {
         "summary": "Sources Health",
@@ -771,6 +835,59 @@
         ],
         "title": "FilterOption"
       },
+      "MarketOverview": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "closes": {
+            "items": {
+              "$ref": "#/components/schemas/PricePoint"
+            },
+            "type": "array",
+            "title": "Closes"
+          },
+          "reaction": {
+            "$ref": "#/components/schemas/ReactionSummary"
+          },
+          "tickers": {
+            "items": {
+              "$ref": "#/components/schemas/TickerItem"
+            },
+            "type": "array",
+            "title": "Tickers"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/DataFlag"
+            },
+            "type": "array",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "symbol",
+          "name",
+          "closes",
+          "reaction",
+          "tickers",
+          "flags"
+        ],
+        "title": "MarketOverview",
+        "description": "Main chart: market-wide daily sentiment against the benchmark index, plus the ticker tape."
+      },
       "NarrativeDetail": {
         "properties": {
           "id": {
@@ -1004,6 +1121,25 @@
           "source_mix"
         ],
         "title": "NarrativeSummary"
+      },
+      "PricePoint": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "close": {
+            "type": "number",
+            "title": "Close"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "close"
+        ],
+        "title": "PricePoint"
       },
       "RankMetric": {
         "type": "string",
@@ -1339,6 +1475,89 @@
           "idle"
         ],
         "title": "SourceStatus"
+      },
+      "TickerItem": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "narrative_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Narrative Id",
+            "description": "Narrative to open, when the asset has one in the last 24h."
+          },
+          "close": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change",
+            "description": "Latest close-to-close return."
+          },
+          "sentiment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentiment",
+            "description": "Narrative sentiment over the last 24h."
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1.0,
+                "minimum": -1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "narrative_id",
+          "close",
+          "change",
+          "sentiment",
+          "signal"
+        ],
+        "title": "TickerItem"
       },
       "TimeRange": {
         "type": "string",

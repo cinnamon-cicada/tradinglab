@@ -8,17 +8,20 @@ import math
 import random
 from datetime import UTC, datetime, timedelta
 
-from tradinglab_analysis.reaction import summarize
+from tradinglab_analysis.reaction import daily_reaction, summarize
 from tradinglab_analysis.sentiment import label
 from tradinglab_core.catalog import ENTITIES_BY_ID, SOURCES
 from tradinglab_core.schemas import (
     EntityRef,
     EvidenceItem,
+    MarketOverview,
     NarrativeDetail,
     NarrativeMetrics,
+    PricePoint,
     ReactionDay,
     SourceHealthItem,
     SourceStatus,
+    TickerItem,
     TimelineBucket,
 )
 from tradinglab_core.settings import get_settings
@@ -232,6 +235,52 @@ def build_narrative(spec: dict, rng: random.Random, active_sources: list) -> tup
     return timeline, evidence[::-1], reaction
 
 
+def build_market(out: dict) -> MarketOverview:
+    """Market-wide daily sentiment (all narratives, volume-weighted) against SPY, plus the ticker tape.
+
+    Uses no randomness, so the narrative data above is unchanged by adding it.
+    """
+    spy = out["timelines"]["fed-cut-odds"]  # the Fed narrative's lead entity trades through SPY
+    closes = {}
+    for bucket in spy:
+        closes[datetime.fromisoformat(bucket["start"]).date()] = bucket["price_close"]
+    totals: dict = {}
+    for timeline in out["timelines"].values():
+        for bucket in timeline:
+            if bucket["sentiment"] is None:
+                continue
+            day = datetime.fromisoformat(bucket["start"]).date()
+            weighted, count = totals.get(day, (0.0, 0))
+            totals[day] = (weighted + bucket["sentiment"] * bucket["volume"], count + bucket["volume"])
+    daily = {d: (w / n, n) for d, (w, n) in totals.items() if n}
+    tickers = []
+    for n in out["narratives"]:
+        lead = ENTITIES_BY_ID[n["entities"][0]["id"]]
+        if lead.kind == "macro":
+            continue
+        history = n["reaction"]["history"]
+        tickers.append(
+            TickerItem(
+                symbol=lead.symbol,
+                name=lead.name,
+                narrative_id=n["id"],
+                close=out["timelines"][n["id"]][-1]["price_close"],
+                change=history[-1]["price_return"] if history else None,
+                sentiment=n["metrics"]["sentiment"],
+                signal=n["daily_signal"],
+            )
+        )
+    return MarketOverview(
+        generated_at=NOW,
+        symbol="SPY",
+        name="S&P 500",
+        closes=[PricePoint(day=d, close=c) for d, c in sorted(closes.items())],
+        reaction=summarize("SPY", daily_reaction("SPY", daily, closes)),
+        tickers=sorted(tickers, key=lambda t: t.symbol),
+        flags=[],
+    )
+
+
 def main() -> None:
     rng = random.Random(7)
     # The prototype shows every source as if enabled, so the UI can be evaluated with a full mix.
@@ -288,6 +337,7 @@ def main() -> None:
         out["narratives"].append(detail.model_dump(mode="json"))
         out["timelines"][spec["id"]] = [b.model_dump(mode="json") for b in timeline]
         out["evidence"][spec["id"]] = [e.model_dump(mode="json") for e in evidence]
+    out["market"] = build_market(out).model_dump(mode="json")
     out["health"] = [
         SourceHealthItem(
             id=s.key,
