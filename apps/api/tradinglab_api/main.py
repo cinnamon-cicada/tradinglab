@@ -66,7 +66,7 @@ def create_app(settings: Settings | None = None, store: ResearchStore | None = N
 
     @app.exception_handler(NotFoundError)
     async def not_found(_: Request, exc: NotFoundError) -> JSONResponse:
-        return error(404, "not_found", f"Narrative '{exc}' does not exist")
+        return error(404, "not_found", f"'{exc}' does not exist")
 
     @app.exception_handler(ValueError)
     async def bad_request(_: Request, exc: ValueError) -> JSONResponse:
@@ -161,9 +161,12 @@ def create_app(settings: Settings | None = None, store: ResearchStore | None = N
         return EntitySearchResponse(items=hits[:20])
 
     @app.get("/api/market", response_model=MarketOverview, responses=ERROR_RESPONSES)
-    def market(store: StoreDep, time_range: Literal["7d", "30d"] = "30d") -> MarketOverview:
+    def market(
+        store: StoreDep, time_range: Literal["7d", "30d"] = "30d", symbol: str | None = None
+    ) -> MarketOverview:
+        """Main chart data: market-wide by default, or one ticker's narrative vs. its price."""
         days = RANGE_HOURS[TimeRange(time_range)] // 24
-        return store.market(store.now().date() - timedelta(days=days - 1))
+        return store.market(store.now().date() - timedelta(days=days - 1), symbol)
 
     @app.get("/api/sources/health", response_model=SourceHealthResponse)
     def sources_health(store: StoreDep) -> SourceHealthResponse:

@@ -135,13 +135,19 @@ class DatabaseStore:
             )
         return out
 
+    def _narrative_daily(
+        self, repo: ReadRepository, narrative_id: str, start: datetime, end: datetime
+    ) -> dict[date, tuple[float, int]]:
+        """Weighted mean sentiment and item count per UTC day for one narrative."""
+        per_day: dict[date, list[MetricBucket]] = defaultdict(list)
+        for b in repo.buckets(start, end, narrative_id):
+            per_day[b.bucket_start.date()].append(b)
+        return {d: (sentiment_of(bs) or 0.0, sum(b.volume for b in bs)) for d, bs in per_day.items()}
+
     def _reaction(self, repo: ReadRepository, n: Narrative, symbol: str) -> ReactionSummary:
         end = self.now()
         start = end - timedelta(days=REACTION_DAYS)
-        per_day: dict[date, list[MetricBucket]] = defaultdict(list)
-        for b in repo.buckets(start, end, n.id):
-            per_day[b.bucket_start.date()].append(b)
-        daily = {d: (sentiment_of(bs) or 0.0, sum(b.volume for b in bs)) for d, bs in per_day.items()}
+        daily = self._narrative_daily(repo, n.id, start, end)
         # One extra week of closes so the first day with sentiment still has a prior close.
         closes = PriceRepository(repo.session).closes(symbol, start.date() - timedelta(days=7), end.date())
         return summarize(symbol, daily_reaction(symbol, daily, closes))
@@ -232,31 +238,42 @@ class DatabaseStore:
         with session_scope(self.url) as session:
             return [entity_ref(e) for e in ReadRepository(session).entities()]
 
-    def market(self, start: date) -> MarketOverview:
+    def market(self, start: date, symbol: str | None = None) -> MarketOverview:
+        """Market-wide sentiment vs. the benchmark, or one asset's narrative vs. its own price."""
         benchmark = ENTITIES_BY_ID[MARKET_ENTITY]
         now = self.now()
+        since = datetime.combine(start, datetime.min.time(), UTC)
         with session_scope(self.url) as session:
             repo = ReadRepository(session)
             prices = PriceRepository(session)
             narratives = repo.narratives()
+            entities = [e for e in repo.entities() if e.kind != "macro"]
             unhealthy = self._unhealthy(session)
-            closes: dict[date, float] = {}
-            history = []
             flags = [DataFlag.partial] if unhealthy else []
-            if narratives:
-                version = narratives[0].analysis_version
-                since = datetime.combine(start, datetime.min.time(), UTC)
-                daily = repo.daily_sentiment(since, now, version, RELEVANCE_THRESHOLD)
-                # One extra week of closes so the first day with sentiment still has a prior close.
-                closes = prices.closes(benchmark.market_symbol, start - timedelta(days=7), now.date())
-                history = daily_reaction(benchmark.market_symbol, daily, closes)
-                if now - max(n.last_seen_at for n in narratives) > self.stale_after:
-                    flags.append(DataFlag.stale)
+            if narratives and now - max(n.last_seen_at for n in narratives) > self.stale_after:
+                flags.append(DataFlag.stale)
+
+            subject = None
+            if symbol and symbol.upper() != benchmark.symbol:
+                subject = next((e for e in entities if e.symbol.upper() == symbol.upper()), None)
+                if subject is None:
+                    raise NotFoundError(symbol)
+            if subject is None:
+                price_symbol, name = benchmark.market_symbol, benchmark.name
+                version = narratives[0].analysis_version if narratives else None
+                daily = repo.daily_sentiment(since, now, version, RELEVANCE_THRESHOLD) if version else {}
+            else:
+                price_symbol, name = subject.price_symbol, subject.name
+                has_narrative = repo.narrative(subject.id) is not None
+                daily = self._narrative_daily(repo, subject.id, since, now) if has_narrative else {}
+            # One extra week of closes so the first day with sentiment still has a prior close.
+            closes = prices.closes(price_symbol, start - timedelta(days=7), now.date())
+            history = daily_reaction(price_symbol, daily, closes) if daily else []
+
             current = {n.id: n for n in self._build(repo, narratives, 24, unhealthy)}
             tickers = []
-            for entity in repo.entities():
-                if entity.kind == "macro":
-                    continue
+            # The benchmark leads the list; it is the default selection.
+            for entity in sorted(entities, key=lambda e: (e.id != MARKET_ENTITY, e.symbol)):
                 recent = prices.closes(entity.price_symbol, now.date() - timedelta(days=14), now.date())
                 days = sorted(recent)
                 narrative = current.get(entity.id)
@@ -273,10 +290,10 @@ class DatabaseStore:
                 )
         return MarketOverview(
             generated_at=now,
-            symbol=benchmark.market_symbol,
-            name=benchmark.name,
+            symbol=price_symbol,
+            name=name,
             closes=[PricePoint(day=d, close=c) for d, c in sorted(closes.items()) if d >= start],
-            reaction=summarize(benchmark.market_symbol, history),
+            reaction=summarize(price_symbol, history),
             tickers=tickers,
             flags=flags,
         )

@@ -270,13 +270,25 @@ def build_market(out: dict) -> MarketOverview:
                 signal=n["daily_signal"],
             )
         )
+    reaction = summarize("SPY", daily_reaction("SPY", daily, closes))
+    latest = reaction.history[-1]
+    # The benchmark leads the ticker list and is the default selection.
+    benchmark = TickerItem(
+        symbol="SPY",
+        name="S&P 500",
+        narrative_id=None,
+        close=closes[max(closes)],
+        change=latest.price_return,
+        sentiment=latest.sentiment_score,
+        signal=latest.sentiment_signal,
+    )
     return MarketOverview(
         generated_at=NOW,
         symbol="SPY",
         name="S&P 500",
         closes=[PricePoint(day=d, close=c) for d, c in sorted(closes.items())],
-        reaction=summarize("SPY", daily_reaction("SPY", daily, closes)),
-        tickers=sorted(tickers, key=lambda t: t.symbol),
+        reaction=reaction,
+        tickers=[benchmark, *sorted(tickers, key=lambda t: t.symbol)],
         flags=[],
     )
 

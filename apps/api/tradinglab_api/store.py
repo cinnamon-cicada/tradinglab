@@ -22,6 +22,7 @@ from tradinglab_core.schemas import (
     MarketOverview,
     NarrativeDetail,
     NarrativeSummary,
+    PricePoint,
     RankMetric,
     SourceHealthItem,
     TimelineBucket,
@@ -60,7 +61,7 @@ class ResearchStore(Protocol):
     def evidence(self, narrative_id: str, before: datetime | None) -> list[EvidenceItem]: ...
     def entities(self) -> list[EntityRef]: ...
     def source_health(self) -> list[SourceHealthItem]: ...
-    def market(self, start: date) -> MarketOverview: ...
+    def market(self, start: date, symbol: str | None = None) -> MarketOverview: ...
 
 
 def encode_cursor(offset: int) -> str:
@@ -217,5 +218,24 @@ class FixtureStore:
     def source_health(self) -> list[SourceHealthItem]:
         return self._health
 
-    def market(self, start: date) -> MarketOverview:
-        return trim_market(self._market, start)
+    def market(self, start: date, symbol: str | None = None) -> MarketOverview:
+        if symbol is None or symbol.upper() == self._market.symbol:
+            return trim_market(self._market, start)
+        ticker = next((t for t in self._market.tickers if t.symbol.upper() == symbol.upper()), None)
+        if ticker is None or ticker.narrative_id is None:
+            raise NotFoundError(symbol)
+        narrative = self.narrative(ticker.narrative_id)
+        closes: dict[date, float] = {}
+        for bucket in self._timelines[narrative.id]:
+            if bucket.price_close is not None:
+                closes[bucket.start.date()] = bucket.price_close
+        reaction = narrative.reaction
+        overview = self._market.model_copy(
+            update={
+                "symbol": reaction.symbol if reaction else ticker.symbol,
+                "name": ticker.name,
+                "closes": [PricePoint(day=d, close=c) for d, c in sorted(closes.items())],
+                "reaction": reaction or summarize(ticker.symbol, []),
+            }
+        )
+        return trim_market(overview, start)

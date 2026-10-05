@@ -97,10 +97,10 @@ export function useSourceHealth() {
   });
 }
 
-export function useMarket(timeRange: MarketRange) {
+export function useMarket(timeRange: MarketRange, symbol?: string) {
   return useQuery({
-    queryKey: ["market", timeRange],
-    queryFn: () => get<MarketOverview>("/api/market", { time_range: timeRange }),
+    queryKey: ["market", timeRange, symbol ?? ""],
+    queryFn: () => get<MarketOverview>("/api/market", { time_range: timeRange, symbol }),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });

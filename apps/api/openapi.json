@@ -454,6 +454,7 @@
     "/api/market": {
       "get": {
         "summary": "Market",
+        "description": "Main chart data: market-wide by default, or one ticker's narrative vs. its price.",
         "operationId": "market_api_market_get",
         "parameters": [
           {
@@ -468,6 +469,22 @@
               "type": "string",
               "default": "30d",
               "title": "Time Range"
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
             }
           }
         ],

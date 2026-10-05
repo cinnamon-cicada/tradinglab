@@ -57,7 +57,19 @@ def test_market_overview_drives_the_main_chart(fixture_client):
     assert month.symbol == "SPY" and month.closes and month.reaction.history
     assert all(d.symbol == "SPY" for d in month.reaction.history)
     assert {t.symbol for t in month.tickers} >= {"NVDA", "TSLA"}
-    assert all(t.narrative_id for t in month.tickers)
+    assert month.tickers[0].symbol == "SPY"  # the benchmark leads and is the default selection
+    assert all(t.narrative_id for t in month.tickers[1:])
     week = fixture_client.get("/api/market?time_range=7d").json()
     assert len(week["closes"]) <= 7 and week["reaction"]["days"] <= 7
     assert fixture_client.get("/api/market?time_range=24h").status_code == 422
+
+
+def test_market_overview_for_a_selected_ticker(fixture_client):
+    tsla = MarketOverview.model_validate(fixture_client.get("/api/market?symbol=tsla").json())
+    assert (tsla.symbol, tsla.name) == ("TSLA", "Tesla")
+    assert tsla.reaction.history and tsla.closes
+    assert tsla.tickers[0].symbol == "SPY"  # the selector list is the same for every selection
+    spy = fixture_client.get("/api/market?symbol=SPY").json()
+    assert spy["name"] == "S&P 500"
+    missing = fixture_client.get("/api/market?symbol=NOPE")
+    assert missing.status_code == 404 and missing.json()["error"]["code"] == "not_found"

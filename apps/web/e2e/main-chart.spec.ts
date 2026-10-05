@@ -1,21 +1,63 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("main page is the sentiment-vs-market chart with a ticker tape", async ({ page }) => {
+test("main page is the sentiment-vs-market chart with a ticker selector", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Sentiment vs. the market" })).toBeVisible();
   await expect(page.getByRole("img", { name: /S&P 500 daily close above consolidated daily text sentiment/ })).toBeVisible();
   await expect(page.getByRole("table", { name: /Daily sentiment signal/ })).toBeVisible();
+});
 
-  const tape = page.getByRole("region", { name: "Ticker tape" });
-  // Only the first copy of the tape is exposed to assistive tech.
-  await expect(tape.getByRole("link", { name: /NVDA/ })).toHaveCount(1);
-  // The tape is always moving, so reach a ticker by keyboard focus (which also pauses it).
-  const tsla = tape.getByRole("link", { name: /TSLA/ });
-  await tsla.focus();
-  await expect(page.locator(".ticker-track")).toHaveCSS("animation-play-state", "paused");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/narratives\/tsla-robotaxi-scrutiny/);
+test("ticker column shows five rows with the selection in the middle", async ({ page }) => {
+  await page.goto("/");
+  const wheel = page.getByRole("listbox", { name: /Tickers/ });
+  const rows = wheel.getByRole("option");
+  await expect(rows).toHaveCount(5);
+  // The benchmark is selected by default and sits in the middle; the list wraps around it.
+  await expect(rows.nth(2)).toHaveAttribute("aria-selected", "true");
+  await expect(rows.nth(2)).toContainText("SPY");
+
+  const fontSize = (i: number) => rows.nth(i).locator("span.font-mono").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const opacity = (i: number) => rows.nth(i).evaluate((el) => parseFloat(getComputedStyle(el).opacity));
+  expect(await fontSize(2)).toBeGreaterThan(await fontSize(1));
+  expect(await fontSize(1)).toBeGreaterThan(await fontSize(0));
+  await expect.poll(() => opacity(0)).toBeLessThan(1);
+  await expect.poll(() => opacity(4)).toBeLessThan(1);
+  await expect.poll(() => opacity(1)).toBe(1);
+});
+
+test("keyboard, buttons, and clicks change the selected ticker and the chart", async ({ page }) => {
+  await page.goto("/");
+  const wheel = page.getByRole("listbox", { name: /Tickers/ });
+  await wheel.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page).toHaveURL(/symbol=AAPL/);
+  await expect(page.getByRole("heading", { level: 2, name: /Apple · AAPL/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Apple daily close/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Next ticker" }).click();
+  await expect(page).toHaveURL(/symbol=BTC-USD/);
+
+  // Clicking a row above the selection moves it to the middle.
+  await wheel.getByRole("option", { name: /AAPL/ }).click();
+  await expect(page).toHaveURL(/symbol=AAPL/);
+  await expect(wheel.getByRole("option").nth(2)).toContainText("AAPL");
+
+  await page.keyboard.press("Home");
+  await expect(page).not.toHaveURL(/symbol=/);
+  await page.getByRole("button", { name: "Previous ticker" }).click();
+  await expect(page).toHaveURL(/symbol=TSLA/); // wraps around to the end
+});
+
+test("mouse wheel steps through tickers and the selection opens its story", async ({ page }) => {
+  await page.goto("/?symbol=NVDA");
+  const wheel = page.getByRole("listbox", { name: /Tickers/ });
+  await expect(wheel.getByRole("option").nth(2)).toContainText("NVDA");
+  await wheel.hover();
+  await page.mouse.wheel(0, 120);
+  await expect(page).toHaveURL(/symbol=PLTR/);
+  await page.getByRole("link", { name: "Open story →" }).click();
+  await expect(page).toHaveURL(/\/narratives\/pltr-valuation-debate/);
 });
 
 test("range toggle is kept in the URL", async ({ page }) => {
@@ -30,22 +72,6 @@ test("links through to the full Signal Board", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Driving the last 24 hours" })).toBeVisible();
   await page.getByRole("link", { name: "All signals →" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Emerging narratives" })).toBeVisible();
-});
-
-test("ticker tape pauses on hover", async ({ page }) => {
-  await page.goto("/");
-  const track = page.locator(".ticker-track");
-  await track.hover({ force: true });
-  await expect(track).toHaveCSS("animation-play-state", "paused");
-});
-
-test.describe("reduced motion", () => {
-  test.use({ reducedMotion: "reduce" });
-  test("ticker tape becomes a static strip", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.locator(".ticker-track")).toHaveCSS("animation-name", "none");
-    await expect(page.locator(".ticker-copy")).toBeHidden();
-  });
 });
 
 test("shows a recoverable error when the market data fails", async ({ page }) => {

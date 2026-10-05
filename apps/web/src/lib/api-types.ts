@@ -96,7 +96,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Market */
+        /**
+         * Market
+         * @description Main chart data: market-wide by default, or one ticker's narrative vs. its price.
+         */
         get: operations["market_api_market_get"];
         put?: never;
         post?: never;
@@ -831,6 +834,7 @@ export interface operations {
         parameters: {
             query?: {
                 time_range?: "7d" | "30d";
+                symbol?: string | null;
             };
             header?: never;
             path?: never;

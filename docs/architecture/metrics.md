@@ -44,7 +44,11 @@ the S&P 500 (SPY) close-to-close return. Price and sentiment are drawn as two
 stacked panels on one time axis, not on a dual-axis chart. The sentiment panel is
 scaled symmetrically around zero and always shows the ±0.15 signal thresholds.
 
-The ticker tape lists every tracked non-macro asset with its latest close,
-close-to-close change, and 24-hour narrative signal. It links to that asset's
-narrative when one exists. The tape pauses on hover or keyboard focus. With
-reduced motion it becomes a static strip the reader scrolls.
+The ticker selector on the left lists every tracked non-macro asset. The S&P 500
+benchmark comes first and is selected by default. Five rows show at a time: the
+selected one large and bold in the middle, its neighbours at normal size, and the
+outer two faded. The rest are hidden and the list wraps around. The arrow keys,
+Home/End, the mouse wheel, the ▲/▼ buttons, or a click change the selection, and the
+selection is kept in the URL (`?symbol=`). Selecting an asset redraws the chart as
+that asset's own narrative daily sentiment against its own close-to-close returns
+(`GET /api/market?symbol=`).
