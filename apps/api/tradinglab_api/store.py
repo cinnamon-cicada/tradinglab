@@ -39,7 +39,10 @@ RANK_LABELS = {
 
 
 class NotFoundError(Exception):
-    pass
+    def __init__(self, ident: str, kind: str = "Narrative"):
+        super().__init__(ident)
+        self.ident = ident
+        self.kind = kind
 
 
 @dataclass(frozen=True)

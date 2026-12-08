@@ -10,7 +10,8 @@ plan and [AGENTS.md](AGENTS.md) for architectural patterns.
 
 ```text
 apps/api        FastAPI HTTP contracts (tradinglab_api)
-apps/web        Next.js Main Chart (home), Signal Board, Story Explorer, Data Health
+apps/web        Next.js Main Chart (home), Signal Board, Story Explorer, Compare,
+                Research Notebook, Data Health
 apps/worker     Scheduled ingestion and analysis jobs (tradinglab_worker)
 packages/core   Pydantic contracts, catalog of sources/entities, settings
 packages/*      analysis pipeline, source connectors, database layer
@@ -33,7 +34,7 @@ Alpha Vantage is used only when Finnhub is rate limited or failing.
 ```bash
 cp .env.example .env   # then fill in TL_FINNHUB_API_KEY and TL_ALPHAVANTAGE_API_KEY
 make services       # PostgreSQL + Redis via docker compose
-uv run alembic upgrade head
+uv run alembic upgrade head   # also after pulling: 0002 adds saved research snapshots
 uv run tradinglab-worker run-once   # ingest, analyse, aggregate
 TL_CONNECTOR_REPLAY=true uv run tradinglab-worker run-once   # same, from recorded fixtures
 make api

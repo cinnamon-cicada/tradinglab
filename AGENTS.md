@@ -37,6 +37,14 @@ A place to experiment with, and validate, approaches to trading.
 - **Read stores.** The API reads only through the `ResearchStore` protocol
   (`apps/api/tradinglab_api/store.py`): `FixtureStore` for the prototype data set and
   `DatabaseStore` for ingested data. Shared ranking/filtering/pagination keeps them identical.
+- **Research notebook.** Saved snapshots go through the `NotebookStore` protocol
+  (`apps/api/tradinglab_api/notebook.py`): `MemoryNotebook` in fixture mode (lasts for the
+  API process) and `DatabaseNotebook` for PostgreSQL. A snapshot is captured from the read
+  store at save time and stored whole as the `ResearchSnapshot` contract, so it survives
+  narrative rebuilds. Only the title, thesis, invalidation, and notes are editable later.
+- **Comparison tray.** Pinned narratives live in localStorage (`src/lib/compareTray.ts`),
+  shared by every component through `useSyncExternalStore`. The Compare page's own state
+  is in the URL, so a comparison can be shared as a link.
 - **Repositories.** SQL lives only in `packages/database/tradinglab_database/repositories.py`.
 - **Versioned analysis.** Every derived value (`AnalysisResult`, `EntityMention`,
   `MetricBucket`) stores `analysis_version = "<pipeline>+<scorer>"`. Bump

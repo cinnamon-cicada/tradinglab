@@ -261,6 +261,51 @@ class SourceHealthResponse(BaseModel):
     items: list[SourceHealthItem]
 
 
+# --- Research notebook ----------------------------------------------------------
+
+
+class SnapshotCreate(BaseModel):
+    """What the reader saves; the server captures the metrics and evidence behind it."""
+
+    title: str = Field(min_length=1, max_length=200)
+    narrative_ids: list[str] = Field(min_length=1, max_length=4)
+    thesis: str = Field("", max_length=4000)
+    invalidation: str = Field("", max_length=4000, description="What would prove the thesis wrong.")
+    notes: str = Field("", max_length=20000)
+    filters: dict[str, str] = Field(default_factory=dict, description="View state when saved.")
+
+
+class SnapshotUpdate(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=200)
+    thesis: str | None = Field(None, max_length=4000)
+    invalidation: str | None = Field(None, max_length=4000)
+    notes: str | None = Field(None, max_length=20000)
+
+
+class SnapshotSummary(BaseModel):
+    id: str
+    title: str
+    thesis: str
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+    narrative_ids: list[str]
+    symbols: list[str]
+
+
+class ResearchSnapshot(SnapshotSummary):
+    """A saved hypothesis with the narratives and evidence exactly as they stood when saved."""
+
+    invalidation: str
+    notes: str
+    filters: dict[str, str]
+    narratives: list[NarrativeDetail]
+    evidence: dict[str, list[EvidenceItem]] = Field(description="Top evidence per narrative id at capture.")
+
+
+class SnapshotListResponse(BaseModel):
+    items: list[SnapshotSummary]
+
+
 class TimeRange(StrEnum):
     h24 = "24h"
     d7 = "7d"

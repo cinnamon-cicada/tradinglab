@@ -6,7 +6,9 @@ import { useNarrative, useTimeline, type TimeRange } from "@/lib/api";
 import { percent, signalColor, signalLabel, signed } from "@/lib/format";
 import { useUrlState } from "@/lib/useUrlState";
 import { EvidenceDrawer } from "./EvidenceDrawer";
+import { PinButton } from "./PinButton";
 import { ReactionPanel } from "./ReactionPanel";
+import { SaveSnapshot } from "./SaveSnapshot";
 import { Scrubber } from "./Scrubber";
 import { ErrorState, FlagBadges, Notice, Skeleton } from "./States";
 import { StoryCharts } from "./StoryCharts";
@@ -66,6 +68,10 @@ export function StoryExplorer({ id }: { id: string }) {
             {n.title}
           </h1>
           <p className="mt-2 max-w-2xl text-paper-dim">{n.summary}</p>
+          <div className="mt-4 flex flex-wrap items-start gap-2">
+            <PinButton id={n.id} title={n.title} />
+            <SaveSnapshot narrativeIds={[n.id]} defaultTitle={n.title} filters={{ time_range: state.time_range }} />
+          </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
             {n.entities.map((e) => (
               <Link

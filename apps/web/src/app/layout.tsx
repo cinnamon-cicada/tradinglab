@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { CompareTray } from "@/components/CompareTray";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
@@ -12,6 +13,8 @@ export const metadata: Metadata = {
 const NAV = [
   { href: "/", label: "Main Chart" },
   { href: "/signals", label: "Signal Board" },
+  { href: "/compare", label: "Compare" },
+  { href: "/notebook", label: "Notebook" },
   { href: "/health", label: "Data Health" },
 ];
 
@@ -29,7 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-signal animate-pulse-dot" />
                 Tradinglab
               </Link>
-              <nav aria-label="Primary" className="flex gap-1 text-sm">
+              <nav aria-label="Primary" className="flex gap-1 overflow-x-auto text-sm">
                 {NAV.map((item) => (
                   <Link key={item.href} href={item.href} className="px-3 py-1.5 text-paper-dim hover:text-paper">
                     {item.label}
@@ -41,6 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </p>
             </div>
           </header>
+          <CompareTray />
           <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 md:px-8">
             {children}
           </main>

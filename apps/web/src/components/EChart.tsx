@@ -13,6 +13,8 @@ export const CHART_TOKENS = {
   bear: "#ff5a4f",
   neutral: "#8c95a3",
   mono: "JetBrains Mono, ui-monospace, Menlo, monospace",
+  // Categorical slots for comparison series, in fixed order (validated against the ink surface).
+  series: ["#338ced", "#e24d8b", "#9887ef", "#00a888"],
 };
 
 function prefersReducedMotion() {

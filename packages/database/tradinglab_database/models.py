@@ -185,3 +185,17 @@ class PriceBar(Base):
     day: Mapped[date] = mapped_column(Date)
     close: Mapped[float]
     provider: Mapped[str] = mapped_column(String(32))
+
+
+class ResearchSnapshotRow(Base):
+    """A saved research snapshot. The payload is the full ``ResearchSnapshot`` contract, so it
+    keeps the captured metrics and evidence even after narratives are rebuilt or items expire."""
+
+    __tablename__ = "research_snapshots"
+    __table_args__ = (Index("ix_snapshots_created", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    title: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+    payload: Mapped[dict[str, Any]] = mapped_column()

@@ -21,5 +21,10 @@ scheduler ──enqueue──▶ Redis/RQ ──▶ worker jobs
   `FixtureStore` serves the deterministic prototype data set (`TL_DATA_MODE=fixtures`)
   for design work and browser tests. `DatabaseStore` serves ingested data. Ranking,
   filtering, pagination, and day roll-ups are shared, so both stores return identical shapes.
+- **Notebook.** `POST /api/snapshots` captures the chosen narratives (detail, metrics,
+  and the 10 newest evidence items each) with the reader's thesis and invalidation
+  condition. `GET /api/snapshots/{id}/export` returns a Markdown report. Fixture mode
+  keeps snapshots in memory; database mode stores them in `research_snapshots`. There
+  is no authentication: the first release is single-user and local (PLAN §8, Slice 6).
 - **Repositories** are the only modules that issue SQL.
 - **Time.** Everything is stored as UTC `timestamptz`, and API timestamps carry offsets.

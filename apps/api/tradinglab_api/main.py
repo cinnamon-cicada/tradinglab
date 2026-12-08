@@ -1,12 +1,20 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from tradinglab_api.notebook import (
+    DatabaseNotebook,
+    MemoryNotebook,
+    NotebookStore,
+    capture,
+    revise,
+    to_markdown,
+)
 from tradinglab_api.store import (
     RANGE_HOURS,
     FixtureStore,
@@ -27,7 +35,12 @@ from tradinglab_core.schemas import (
     MarketOverview,
     NarrativeDetail,
     RankMetric,
+    ResearchSnapshot,
     SignalsResponse,
+    SnapshotCreate,
+    SnapshotListResponse,
+    SnapshotSummary,
+    SnapshotUpdate,
     SourceHealthResponse,
     SourceKind,
     TimelineResponse,
@@ -55,10 +68,21 @@ def error(status: int, code: str, message: str, details: dict | None = None) -> 
     return JSONResponse(status_code=status, content=body)
 
 
-def create_app(settings: Settings | None = None, store: ResearchStore | None = None) -> FastAPI:
+def build_notebook(settings: Settings) -> NotebookStore:
+    if settings.data_mode == "fixtures":
+        return MemoryNotebook()
+    return DatabaseNotebook(settings.database_url)
+
+
+def create_app(
+    settings: Settings | None = None,
+    store: ResearchStore | None = None,
+    notebook: NotebookStore | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="Tradinglab API", version="0.1.0")
     app.state.store = store or build_store(settings)
+    app.state.notebook = notebook or build_notebook(settings)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"]
     )
@@ -66,7 +90,7 @@ def create_app(settings: Settings | None = None, store: ResearchStore | None = N
 
     @app.exception_handler(NotFoundError)
     async def not_found(_: Request, exc: NotFoundError) -> JSONResponse:
-        return error(404, "not_found", f"Narrative '{exc}' does not exist")
+        return error(404, "not_found", f"{exc.kind} '{exc.ident}' does not exist")
 
     @app.exception_handler(ValueError)
     async def bad_request(_: Request, exc: ValueError) -> JSONResponse:
@@ -83,7 +107,11 @@ def create_app(settings: Settings | None = None, store: ResearchStore | None = N
     def get_store(request: Request) -> ResearchStore:
         return request.app.state.store
 
+    def get_notebook(request: Request) -> NotebookStore:
+        return request.app.state.notebook
+
     StoreDep = Annotated[ResearchStore, Depends(get_store)]
+    NotebookDep = Annotated[NotebookStore, Depends(get_notebook)]
 
     @app.get("/api/signals", response_model=SignalsResponse, responses=ERROR_RESPONSES)
     def signals(
@@ -168,6 +196,47 @@ def create_app(settings: Settings | None = None, store: ResearchStore | None = N
     @app.get("/api/sources/health", response_model=SourceHealthResponse)
     def sources_health(store: StoreDep) -> SourceHealthResponse:
         return SourceHealthResponse(generated_at=store.now(), items=store.source_health())
+
+    @app.get("/api/snapshots", response_model=SnapshotListResponse)
+    def list_snapshots(notebook: NotebookDep) -> SnapshotListResponse:
+        fields = set(SnapshotSummary.model_fields)
+        return SnapshotListResponse(
+            items=[SnapshotSummary.model_validate(s.model_dump(include=fields)) for s in notebook.all()]
+        )
+
+    @app.post("/api/snapshots", response_model=ResearchSnapshot, status_code=201, responses=ERROR_RESPONSES)
+    def create_snapshot(body: SnapshotCreate, store: StoreDep, notebook: NotebookDep) -> ResearchSnapshot:
+        snapshot = capture(store, body, datetime.now(UTC))
+        notebook.put(snapshot)
+        return snapshot
+
+    @app.get("/api/snapshots/{snapshot_id}", response_model=ResearchSnapshot, responses=ERROR_RESPONSES)
+    def get_snapshot(snapshot_id: str, notebook: NotebookDep) -> ResearchSnapshot:
+        return notebook.get(snapshot_id)
+
+    @app.patch("/api/snapshots/{snapshot_id}", response_model=ResearchSnapshot, responses=ERROR_RESPONSES)
+    def update_snapshot(snapshot_id: str, body: SnapshotUpdate, notebook: NotebookDep) -> ResearchSnapshot:
+        snapshot = revise(notebook.get(snapshot_id), body, datetime.now(UTC))
+        notebook.put(snapshot)
+        return snapshot
+
+    @app.delete("/api/snapshots/{snapshot_id}", status_code=204, responses=ERROR_RESPONSES)
+    def delete_snapshot(snapshot_id: str, notebook: NotebookDep) -> Response:
+        notebook.delete(snapshot_id)
+        return Response(status_code=204)
+
+    @app.get(
+        "/api/snapshots/{snapshot_id}/export",
+        response_class=PlainTextResponse,
+        responses={200: {"content": {"text/markdown": {}}}, 404: {"model": ErrorEnvelope}},
+    )
+    def export_snapshot(snapshot_id: str, notebook: NotebookDep) -> PlainTextResponse:
+        snapshot = notebook.get(snapshot_id)
+        return PlainTextResponse(
+            to_markdown(snapshot),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="tradinglab-{snapshot.id}.md"'},
+        )
 
     return app
 

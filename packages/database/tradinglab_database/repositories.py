@@ -10,7 +10,13 @@ from sqlalchemy.orm import Session
 from tradinglab_analysis.aggregate import AnalyzedRow, NarrativeBuild
 from tradinglab_analysis.pipeline import ItemAnalysis
 from tradinglab_core.catalog import ENTITIES, SOURCES
-from tradinglab_core.schemas import ContentItemIn, SourceHealthItem, SourceKind, SourceStatus
+from tradinglab_core.schemas import (
+    ContentItemIn,
+    ResearchSnapshot,
+    SourceHealthItem,
+    SourceKind,
+    SourceStatus,
+)
 from tradinglab_database.models import (
     AnalysisResult,
     ContentItem,
@@ -21,6 +27,7 @@ from tradinglab_database.models import (
     Narrative,
     NarrativeItem,
     PriceBar,
+    ResearchSnapshotRow,
     Source,
     SourceState,
 )
@@ -367,6 +374,39 @@ class PriceRepository:
             PriceBar.symbol == symbol, PriceBar.day >= start, PriceBar.day <= end
         )
         return dict(self.session.execute(stmt).all())
+
+
+class NotebookRepository:
+    """Saved research snapshots, stored as their full API contract."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def all(self) -> list[ResearchSnapshot]:
+        rows = self.session.scalars(
+            select(ResearchSnapshotRow).order_by(ResearchSnapshotRow.created_at.desc())
+        )
+        return [ResearchSnapshot.model_validate(r.payload) for r in rows]
+
+    def get(self, snapshot_id: str) -> ResearchSnapshot | None:
+        row = self.session.get(ResearchSnapshotRow, snapshot_id)
+        return ResearchSnapshot.model_validate(row.payload) if row else None
+
+    def put(self, snapshot: ResearchSnapshot) -> None:
+        values = dict(
+            title=snapshot.title,
+            created_at=snapshot.created_at,
+            updated_at=snapshot.updated_at,
+            payload=snapshot.model_dump(mode="json"),
+        )
+        stmt = insert(ResearchSnapshotRow).values(id=snapshot.id, **values)
+        self.session.execute(stmt.on_conflict_do_update(index_elements=[ResearchSnapshotRow.id], set_=values))
+
+    def delete(self, snapshot_id: str) -> bool:
+        result = self.session.execute(
+            delete(ResearchSnapshotRow).where(ResearchSnapshotRow.id == snapshot_id)
+        )
+        return bool(result.rowcount)
 
 
 class ReadRepository:
