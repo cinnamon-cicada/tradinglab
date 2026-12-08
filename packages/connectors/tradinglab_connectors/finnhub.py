@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
-from tradinglab_connectors.base import PermanentError, canonical_url, get_json, url_id
+from tradinglab_connectors.base import PermanentError, canonical_url, request_json, url_id
 from tradinglab_core.catalog import ENTITIES
 from tradinglab_core.schemas import ContentItemIn, FetchPage
 
@@ -52,9 +52,9 @@ class FinnhubAdapter:
                 "from": (since - OVERLAP).date().isoformat(),
                 "to": now.date().isoformat(),
             }
-            body = get_json(self.client, f"{API_URL}/company-news", params)
+            body = request_json(self.client, "GET", f"{API_URL}/company-news", params=params)[0]
         else:
-            body = get_json(self.client, f"{API_URL}/news", {"category": value})
+            body = request_json(self.client, "GET", f"{API_URL}/news", params={"category": value})[0]
         if not isinstance(body, list):
             raise PermanentError(f"unexpected Finnhub payload: {str(body)[:120]}")
         floor = since - OVERLAP

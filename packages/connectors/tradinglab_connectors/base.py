@@ -4,8 +4,8 @@ import hashlib
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
-from typing import Protocol
+from datetime import UTC, datetime, timedelta
+from typing import Any, Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
@@ -78,23 +78,50 @@ def with_retries[T](call: Callable[[], T], policy: RetryPolicy) -> T:
     raise AssertionError("unreachable")
 
 
-def get_json(client: httpx.Client, url: str, params: dict) -> dict:
-    """GET a JSON document, translating transport and status failures into the error taxonomy."""
+def reset_delay(headers: httpx.Headers, now: datetime | None = None) -> timedelta | None:
+    """When a throttled request may be retried, from whichever header the provider uses.
+
+    ``Retry-After`` and Reddit's ``x-ratelimit-reset`` are seconds to wait. X's
+    ``x-rate-limit-reset`` is the epoch second at which the window reopens.
+    """
+    for name in ("retry-after", "x-ratelimit-reset"):
+        value = headers.get(name, "")
+        if value.replace(".", "", 1).isdigit():
+            return timedelta(seconds=float(value))
+    epoch = headers.get("x-rate-limit-reset", "")
+    if epoch.isdigit():
+        now = now or datetime.now(UTC)
+        return max(timedelta(0), datetime.fromtimestamp(int(epoch), UTC) - now)
+    return None
+
+
+def rate_limit_remaining(headers: httpx.Headers) -> int | None:
+    """Requests left in the provider's current window (Reddit sends a float, X an integer)."""
+    value = headers.get("x-ratelimit-remaining") or headers.get("x-rate-limit-remaining")
     try:
-        response = client.get(url, params=params)
+        return int(float(value)) if value is not None else None
+    except ValueError:
+        return None
+
+
+def request_json(client: httpx.Client, method: str, url: str, **kwargs) -> tuple[Any, httpx.Headers]:
+    """Send a request and decode its JSON body, translating failures into the error taxonomy.
+
+    Returns the body and the response headers, which carry rate-limit state.
+    """
+    try:
+        response = client.request(method, url, **kwargs)
     except httpx.TimeoutException as exc:
         raise TransientError(f"timeout: {exc}") from exc
     except httpx.TransportError as exc:
         raise TransientError(f"transport: {exc}") from exc
     if response.status_code == 429:
-        retry_after = response.headers.get("retry-after")
-        wait = timedelta(seconds=int(retry_after)) if retry_after and retry_after.isdigit() else None
-        raise RateLimitedError("HTTP 429 rate limited", wait)
+        raise RateLimitedError("HTTP 429 rate limited", reset_delay(response.headers))
     if response.status_code >= 500:
         raise TransientError(f"HTTP {response.status_code}")
     if response.status_code >= 400:
         raise PermanentError(f"HTTP {response.status_code}: {response.text[:200]}")
     try:
-        return response.json()
+        return response.json(), response.headers
     except ValueError as exc:
         raise TransientError(f"non-JSON response: {response.text[:120]!r}") from exc

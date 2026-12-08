@@ -39,6 +39,14 @@ TL_CONNECTOR_REPLAY=true uv run tradinglab-worker run-once   # same, from record
 make api
 ```
 
+Reddit communities and X accounts are off until you add their credentials
+(`TL_REDDIT_CLIENT_ID`, `TL_REDDIT_CLIENT_SECRET`, `TL_X_BEARER_TOKEN`) and enable them.
+Read their policy pages in `docs/source-policies/` first.
+
+```bash
+uv run tradinglab-worker sources enable reddit      # or x, or one source: reddit:stocks
+```
+
 Settings come from `TL_*` environment variables (see
 `packages/core/tradinglab_core/settings.py`).
 

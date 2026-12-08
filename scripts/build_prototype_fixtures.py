@@ -8,7 +8,7 @@ import math
 import random
 from datetime import UTC, datetime, timedelta
 
-from tradinglab_analysis.reaction import daily_reaction, summarize
+from tradinglab_analysis.reaction import DaySentiment, daily_reaction, summarize
 from tradinglab_analysis.sentiment import label
 from tradinglab_core.catalog import ENTITIES_BY_ID, SOURCES
 from tradinglab_core.schemas import (
@@ -245,6 +245,7 @@ def build_market(out: dict) -> MarketOverview:
     for bucket in spy:
         closes[datetime.fromisoformat(bucket["start"]).date()] = bucket["price_close"]
     totals: dict = {}
+    mixes: dict = {}
     for timeline in out["timelines"].values():
         for bucket in timeline:
             if bucket["sentiment"] is None:
@@ -252,7 +253,10 @@ def build_market(out: dict) -> MarketOverview:
             day = datetime.fromisoformat(bucket["start"]).date()
             weighted, count = totals.get(day, (0.0, 0))
             totals[day] = (weighted + bucket["sentiment"] * bucket["volume"], count + bucket["volume"])
-    daily = {d: (w / n, n) for d, (w, n) in totals.items() if n}
+            mix = mixes.setdefault(day, {})
+            for kind, n in bucket["source_mix"].items():
+                mix[kind] = mix.get(kind, 0) + n
+    daily = {d: DaySentiment(w / n, n, mixes[d]) for d, (w, n) in totals.items() if n}
     tickers = []
     for n in out["narratives"]:
         lead = ENTITIES_BY_ID[n["entities"][0]["id"]]

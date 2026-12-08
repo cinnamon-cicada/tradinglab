@@ -17,7 +17,8 @@ from tradinglab_connectors.base import (
 )
 from tradinglab_connectors.prices import FixturePriceProvider, PriceProvider, YFinanceProvider
 from tradinglab_connectors.registry import build_adapter
-from tradinglab_core.catalog import ENTITIES
+from tradinglab_core.catalog import ENTITIES, SOURCES
+from tradinglab_core.schemas import SourceKind
 from tradinglab_core.settings import Settings, get_settings
 from tradinglab_database.repositories import (
     AnalysisRepository,
@@ -50,6 +51,18 @@ def bootstrap(settings: Settings | None = None) -> None:
         CatalogRepository(session).sync()
 
 
+def set_sources_enabled(prefix: str, enabled: bool, settings: Settings | None = None) -> list[str]:
+    """Enable or disable every catalog source whose key is ``prefix`` or starts with ``prefix:``."""
+    settings = settings or get_settings()
+    keys = [s.key for s in SOURCES if s.key == prefix or s.key.startswith(f"{prefix.rstrip(':')}:")]
+    with session_scope(settings.database_url) as session:
+        catalog = CatalogRepository(session)
+        catalog.sync()
+        for key in keys:
+            catalog.set_enabled(key, enabled)
+    return keys
+
+
 def backoff_for(failures: int, error: SourceError) -> timedelta:
     if isinstance(error, RateLimitedError) and error.retry_after:
         return error.retry_after
@@ -80,6 +93,7 @@ def ingest_source(
         run = sources.start_run(source_key, now)
         session.commit()
         cursor = state.cursor
+        remaining = None
         try:
             for _ in range(settings.max_pages_per_run):
                 page = with_retries(lambda c=cursor: adapter.fetch(c), policy)
@@ -89,6 +103,7 @@ def ingest_source(
                 report.new += new
                 report.updated += updated
                 cursor = page.resume_cursor or cursor
+                remaining = page.rate_limit_remaining if page.rate_limit_remaining is not None else remaining
                 run.items_fetched, run.items_new, run.items_updated = (
                     report.fetched,
                     report.new,
@@ -98,7 +113,7 @@ def ingest_source(
                 session.commit()
                 if not page.next_cursor:
                     break
-            sources.finish_run(run, now, cursor)
+            sources.finish_run(run, now, cursor, rate_limit_remaining=remaining)
         except SourceError as exc:
             report.status = "rate_limited" if isinstance(exc, RateLimitedError) else "error"
             report.error = str(exc)
@@ -108,6 +123,7 @@ def ingest_source(
                 now,
                 cursor,
                 error=str(exc),
+                rate_limit_remaining=0 if isinstance(exc, RateLimitedError) else remaining,
                 backoff=backoff_for(state.consecutive_failures + 1, exc),
             )
     return report
@@ -130,6 +146,37 @@ def ingest_news(
         return [primary]
     log.info("falling back to %s: %s is %s", NEWS_FALLBACK, NEWS_PRIMARY, primary.status)
     return [primary, ingest_source(NEWS_FALLBACK, settings, adapters.get(NEWS_FALLBACK), now, policy)]
+
+
+SOCIAL_KINDS = (SourceKind.reddit, SourceKind.x)
+
+
+def ingest_social(
+    settings: Settings | None = None,
+    adapters: dict[str, SourceAdapter] | None = None,
+    now: datetime | None = None,
+    policy: RetryPolicy = DEFAULT_RETRY,
+) -> list[IngestReport]:
+    """Ingest every Reddit community and X account as an independent source.
+
+    One source failing never stops the others. A provider's rate limit is shared by all
+    of its sources, so once one is throttled the rest of that provider are deferred to
+    the next run instead of each burning a request on the same 429.
+    """
+    adapters = adapters or {}
+    reports: list[IngestReport] = []
+    throttled: set[SourceKind] = set()
+    for source in SOURCES:
+        if source.kind not in SOCIAL_KINDS:
+            continue
+        if source.kind in throttled:
+            reports.append(IngestReport(source.key, status="deferred"))
+            continue
+        report = ingest_source(source.key, settings, adapters.get(source.key), now, policy)
+        if report.status == "rate_limited":
+            throttled.add(source.kind)
+        reports.append(report)
+    return reports
 
 
 def analysis_text(item) -> str:

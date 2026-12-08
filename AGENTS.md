@@ -26,6 +26,14 @@ A place to experiment with, and validate, approaches to trading.
   primary source. Alpha Vantage runs only when Finnhub's report is not `ok`
   (rate limited, backing off, failing). Each stays a separate source, so provenance
   and health stay per-provider.
+- **One source per community/account.** Each Reddit community and X account is its
+  own source with its own cursor, backoff, and health. `ingest_social` runs them
+  independently; when one is rate limited, the rest of that provider wait for the next
+  run, because the quota is shared. Social sources ship disabled and are turned on with
+  `tradinglab-worker sources enable`.
+- **Kind-balanced sentiment.** Combine sentiment across source kinds with
+  `balanced_sentiment`, never by pooling items, so high-volume social sources cannot
+  drown out news. Report `source_mix` beside any combined signal.
 - **Read stores.** The API reads only through the `ResearchStore` protocol
   (`apps/api/tradinglab_api/store.py`): `FixtureStore` for the prototype data set and
   `DatabaseStore` for ingested data. Shared ranking/filtering/pagination keeps them identical.

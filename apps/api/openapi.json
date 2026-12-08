@@ -1177,6 +1177,14 @@
             "type": "integer",
             "title": "Items"
           },
+          "source_mix": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Source Mix",
+            "description": "Items per source kind behind the day's score."
+          },
           "price_return": {
             "anyOf": [
               {

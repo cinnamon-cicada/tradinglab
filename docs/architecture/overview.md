@@ -2,7 +2,9 @@
 
 ```text
 scheduler ──enqueue──▶ Redis/RQ ──▶ worker jobs
-                                     │ ingest_source  (adapter → ContentItemIn → upsert)
+                                     │ ingest_news    (Finnhub, Alpha Vantage fallback)
+                                     │ ingest_social  (each Reddit community / X account alone)
+                                     │   └ ingest_source (adapter → ContentItemIn → upsert)
                                      │ analyze        (entities, sentiment, topics; versioned)
                                      │ aggregate      (narratives, hourly MetricBuckets)
                                      │ prices         (daily closes for reaction analysis)

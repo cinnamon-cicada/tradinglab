@@ -176,4 +176,4 @@ def test_retired_sources_are_disabled_and_unknown_sources_have_no_adapter(settin
         CatalogRepository(s).sync()
         assert s.get(Source, "news:gdelt").enabled is False
     with pytest.raises(LookupError):
-        build_adapter("x:elonmusk", settings)
+        build_adapter("news:gdelt", settings)

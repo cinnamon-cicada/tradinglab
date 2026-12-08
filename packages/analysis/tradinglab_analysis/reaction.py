@@ -1,27 +1,44 @@
 """Link consolidated daily text sentiment to same-day stock motion."""
 
+import bisect
 import math
 from datetime import date
+from typing import NamedTuple
 
 from tradinglab_analysis.sentiment import label
 from tradinglab_core.schemas import ReactionDay, ReactionSummary
 
 
-def daily_reaction(
-    symbol: str, daily: dict[date, tuple[float, int]], closes: dict[date, float]
-) -> list[ReactionDay]:
-    """``daily`` maps day -> (weighted mean sentiment, item count); ``closes`` maps day -> close.
+class DaySentiment(NamedTuple):
+    score: float  # source-kind-balanced weighted mean sentiment
+    items: int
+    source_mix: dict[str, int] = {}  # items per source kind behind the score
 
-    The return for a day is close-to-close from the previous available close, so weekends
-    and holidays carry no return and are reported without an agreement verdict.
+
+def daily_reaction(
+    symbol: str, daily: dict[date, DaySentiment], closes: dict[date, float], horizon: int = 0
+) -> list[ReactionDay]:
+    """Pair each day's consolidated sentiment with a close-to-close return.
+
+    ``horizon=0`` (same day): the move from the previous close into that day's close, so
+    weekends and holidays carry no return and get no agreement verdict.
+    ``horizon=1`` (next session): the move from the last close on or before the day to
+    the next close after it, which asks whether the text came before the move.
     """
     trading_days = sorted(closes)
-    previous = {d: trading_days[i - 1] for i, d in enumerate(trading_days) if i}
     out = []
     for day in sorted(daily):
-        score, items = daily[day]
+        score, items, mix = daily[day]
         signal = label(score)
-        ret = closes[day] / closes[previous[day]] - 1 if day in previous else None
+        ret = None
+        if horizon == 0:
+            i = bisect.bisect_left(trading_days, day)
+            if i < len(trading_days) and trading_days[i] == day and i > 0:
+                ret = closes[day] / closes[trading_days[i - 1]] - 1
+        else:
+            i = bisect.bisect_right(trading_days, day)
+            if 0 < i < len(trading_days):
+                ret = closes[trading_days[i]] / closes[trading_days[i - 1]] - 1
         agreement = None if ret is None or signal == 0 or ret == 0 else (ret > 0) == (signal > 0)
         out.append(
             ReactionDay(
@@ -30,6 +47,7 @@ def daily_reaction(
                 sentiment_signal=signal,
                 sentiment_score=round(score, 3),
                 items=items,
+                source_mix=dict(mix),
                 price_return=round(ret, 4) if ret is not None else None,
                 agreement=agreement,
             )

@@ -13,7 +13,7 @@ from tradinglab_connectors.base import (
     PermanentError,
     RateLimitedError,
     canonical_url,
-    get_json,
+    request_json,
     url_id,
 )
 from tradinglab_core.schemas import ContentItemIn, FetchPage
@@ -48,7 +48,7 @@ class AlphaVantageAdapter:
             "limit": LIMIT,
             "apikey": self.api_key,
         }
-        body = get_json(self.client, API_URL, params)
+        body = request_json(self.client, "GET", API_URL, params=params)[0]
         # Alpha Vantage reports quota and key problems in a 200 response body.
         if "Information" in body or "Note" in body:
             message = body.get("Information") or body.get("Note")

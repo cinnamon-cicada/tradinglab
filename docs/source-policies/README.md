@@ -1,8 +1,9 @@
 # Source policies
 
 A connector may be enabled only after its policy page answers every question below.
-`tradinglab_connectors.registry.build_adapter` refuses sources without an adapter, and
-catalog entries for Reddit and X ship with `enabled=False`.
+`tradinglab_connectors.registry.build_adapter` refuses sources without an adapter.
+Reddit and X sources ship with `enabled=False`. Turn them on with
+`uv run tradinglab-worker sources enable reddit|x|<source key>` once credentials are set.
 
 1. Access method (official API, RSS/Atom, licensed feed) and credentials required.
 2. Terms of use, redistribution rights, and attribution requirements.
@@ -16,5 +17,5 @@ catalog entries for Reddit and X ship with `enabled=False`.
 | Finnhub | Enabled (primary news) | [finnhub.md](finnhub.md) |
 | Alpha Vantage | Enabled (fallback news) | [alphavantage.md](alphavantage.md) |
 | GDELT DOC 2.0 | Retired: headline-only; replaced by Finnhub | — |
-| Reddit communities | Disabled: policy pending (Slice 5) | — |
-| X accounts | Disabled: policy pending (Slice 5) | — |
+| Reddit communities | Off by default; one source per community | [reddit.md](reddit.md) |
+| X accounts | Off by default; one source per account | [x.md](x.md) |

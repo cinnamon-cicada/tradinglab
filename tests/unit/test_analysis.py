@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from tradinglab_analysis.aggregate import AnalyzedRow, build_narratives
+from tradinglab_analysis.aggregate import AnalyzedRow, balanced_sentiment, build_narratives
 from tradinglab_analysis.entities import resolve
 from tradinglab_analysis.evaluation import evaluate
 from tradinglab_analysis.pipeline import analysis_version, analyze
-from tradinglab_analysis.reaction import daily_reaction, summarize
+from tradinglab_analysis.reaction import DaySentiment, daily_reaction, summarize
 from tradinglab_analysis.sentiment import ClaudeCliScorer, LexiconScorer, label
 from tradinglab_analysis.topics import assign_topics
 
@@ -67,16 +67,36 @@ def test_claude_cli_scorer_parses_and_pins_version(monkeypatch):
 def test_daily_reaction_links_sentiment_to_close_to_close_moves():
     closes = {date(2026, 10, 1): 100.0, date(2026, 10, 2): 102.0, date(2026, 10, 5): 99.0}
     daily = {
-        date(2026, 10, 2): (0.4, 5),  # bullish, stock up: agreement
-        date(2026, 10, 3): (-0.5, 3),  # weekend: no return
-        date(2026, 10, 5): (0.3, 4),  # bullish, stock down: disagreement
-        date(2026, 10, 1): (0.0, 2),  # first close has no prior: no return
+        date(2026, 10, 2): DaySentiment(0.4, 5),  # bullish, stock up: agreement
+        date(2026, 10, 3): DaySentiment(-0.5, 3),  # weekend: no return
+        date(2026, 10, 5): DaySentiment(0.3, 4, {"news": 3, "reddit": 1}),  # bullish, stock down
+        date(2026, 10, 1): DaySentiment(0.0, 2),  # first close has no prior: no return
     }
     history = daily_reaction("AAPL", daily, closes)
     assert [d.agreement for d in history] == [None, True, None, False]
-    assert history[1].price_return == 0.02
+    assert history[1].price_return == 0.02 and history[3].source_mix == {"news": 3, "reddit": 1}
     summary = summarize("AAPL", history)
     assert summary.hit_rate == 0.5 and summary.directional_days == 2
+
+
+def test_next_session_horizon_pairs_text_with_the_following_move():
+    closes = {date(2026, 10, 1): 100.0, date(2026, 10, 2): 102.0, date(2026, 10, 5): 99.0}
+    daily = {
+        date(2026, 10, 1): DaySentiment(0.4, 5),  # 10-01 -> 10-02: +2%, agreement
+        date(2026, 10, 3): DaySentiment(-0.5, 3),  # weekend text -> Monday's move (10-02 -> 10-05)
+        date(2026, 10, 5): DaySentiment(0.3, 4),  # no later close yet
+    }
+    history = daily_reaction("AAPL", daily, closes, horizon=1)
+    assert [d.price_return for d in history] == [0.02, round(99 / 102 - 1, 4), None]
+    assert [d.agreement for d in history] == [True, True, None]
+
+
+def test_balanced_sentiment_keeps_one_kind_from_drowning_out_another():
+    # 50 mildly bullish Reddit posts against two bearish news articles.
+    parts = [("reddit", 0.2, 1.0)] * 50 + [("news", -0.6, 1.0)] * 2
+    assert balanced_sentiment(parts) == pytest.approx((0.2 + -0.6) / 2)
+    pooled = sum(w for _, w, _ in parts) / len(parts)
+    assert pooled > 0.15 > balanced_sentiment(parts)
 
 
 def test_aggregation_is_reproducible_and_weighted():

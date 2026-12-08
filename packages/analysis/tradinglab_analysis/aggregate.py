@@ -6,6 +6,7 @@ re-running aggregation reproduces identical metrics.
 """
 
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -74,9 +75,23 @@ def build_buckets(rows: list[AnalyzedRow]) -> dict[tuple[datetime, str], Bucket]
     return dict(buckets)
 
 
+def balanced_sentiment(parts: Iterable[tuple[str, float, float]]) -> float | None:
+    """Mean of per-source-kind weighted means, from ``(kind, sum of sentiment x weight, weight)``.
+
+    Each source kind present counts equally, so a high-volume kind (a busy subreddit)
+    cannot drown out another (news). Within a kind, items are weighted by source weight.
+    """
+    totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+    for kind, weighted, weight in parts:
+        totals[kind][0] += weighted
+        totals[kind][1] += weight
+    means = [weighted / weight for weighted, weight in totals.values() if weight]
+    return sum(means) / len(means) if means else None
+
+
 def weighted_mean(rows: list[AnalyzedRow]) -> float:
-    weight = sum(r.source_weight for r in rows)
-    return sum(r.sentiment * r.source_weight for r in rows) / weight if weight else 0.0
+    parts = ((r.source_kind, r.sentiment * r.source_weight, r.source_weight) for r in rows)
+    return balanced_sentiment(parts) or 0.0
 
 
 def describe(entity_name: str, rows: list[AnalyzedRow], now: datetime) -> str:

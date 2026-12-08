@@ -450,13 +450,15 @@ class ReadRepository:
 
     def daily_sentiment(
         self, start: datetime, end: datetime, version: str, min_relevance: float
-    ) -> dict[date, tuple[float, int]]:
-        """Source-weighted mean sentiment and item count per UTC day across all relevant items."""
+    ) -> dict[date, dict[str, tuple[float, float, int]]]:
+        """Per UTC day and source kind: (sum of sentiment x weight, sum of weight, items)."""
         day = func.date(func.timezone("UTC", ContentItem.published_at))
         stmt = (
             select(
                 day,
-                func.sum(AnalysisResult.sentiment * Source.weight) / func.sum(Source.weight),
+                Source.kind,
+                func.sum(AnalysisResult.sentiment * Source.weight),
+                func.sum(Source.weight),
                 func.count(),
             )
             .join(AnalysisResult, AnalysisResult.content_item_id == ContentItem.id)
@@ -468,6 +470,9 @@ class ReadRepository:
                 ContentItem.published_at < end,
                 ~ContentItem.deleted,
             )
-            .group_by(day)
+            .group_by(day, Source.kind)
         )
-        return {d: (float(score), count) for d, score, count in self.session.execute(stmt)}
+        out: dict[date, dict[str, tuple[float, float, int]]] = {}
+        for d, kind, weighted, weight, count in self.session.execute(stmt):
+            out.setdefault(d, {})[kind] = (float(weighted), float(weight), count)
+        return out

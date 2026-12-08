@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     max_pages_per_run: int = 25
     finnhub_api_key: str | None = None
     alphavantage_api_key: str | None = None
+    # Reddit "script"/"web" app credentials for app-only OAuth (client_credentials grant).
+    reddit_client_id: str | None = None
+    reddit_client_secret: str | None = None
+    # X API v2 app bearer token.
+    x_bearer_token: str | None = None
     sentiment_backend: Literal["lexicon", "claude_cli"] = "lexicon"
     claude_cli_model: str | None = None
     # Price data falls back to recorded fixtures when the live provider is unreachable.

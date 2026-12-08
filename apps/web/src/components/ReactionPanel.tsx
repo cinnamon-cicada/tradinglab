@@ -1,6 +1,15 @@
 import type { Schemas } from "@/lib/api";
 import { percent, signalColor, signalLabel, signed } from "@/lib/format";
 
+const KIND_SHORT: Record<string, string> = { news: "News", reddit: "Reddit", x: "X" };
+
+/** Items per source kind behind a day's score, so a signal driven by one kind is visible. */
+const sourceMix = (mix: Record<string, number> | undefined) =>
+  Object.entries(mix ?? {})
+    .sort(([, a], [, b]) => b - a)
+    .map(([kind, n]) => `${KIND_SHORT[kind] ?? kind} ${n}`)
+    .join(" · ") || "—";
+
 /** Did the day's consolidated text sentiment match the direction the stock moved? */
 export function ReactionPanel({ reaction }: { reaction: Schemas["ReactionSummary"] }) {
   const rows = [...reaction.history].reverse();
@@ -37,6 +46,7 @@ export function ReactionPanel({ reaction }: { reaction: Schemas["ReactionSummary
               <th className="py-1 font-normal">Signal</th>
               <th className="py-1 text-right font-normal">Score</th>
               <th className="py-1 text-right font-normal">Items</th>
+              <th className="py-1 pl-3 font-normal">Sources</th>
               <th className="py-1 text-right font-normal">Return</th>
               <th className="py-1 text-right font-normal">Match</th>
             </tr>
@@ -48,6 +58,7 @@ export function ReactionPanel({ reaction }: { reaction: Schemas["ReactionSummary
                 <td className={`py-1.5 ${signalColor(d.sentiment_signal, 0)}`}>{signalLabel(d.sentiment_signal)}</td>
                 <td className="py-1.5 text-right">{signed(d.sentiment_score)}</td>
                 <td className="py-1.5 text-right">{d.items}</td>
+                <td className="py-1.5 pl-3 text-paper-dim">{sourceMix(d.source_mix)}</td>
                 <td className={`py-1.5 text-right ${signalColor(d.price_return, 0)}`}>{percent(d.price_return, 2)}</td>
                 <td className="py-1.5 text-right">{d.agreement == null ? "—" : d.agreement ? "✓" : "✗"}</td>
               </tr>

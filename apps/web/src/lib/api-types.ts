@@ -390,6 +390,13 @@ export interface components {
             /** Items */
             items: number;
             /**
+             * Source Mix
+             * @description Items per source kind behind the day's score.
+             */
+            source_mix?: {
+                [key: string]: number;
+            };
+            /**
              * Price Return
              * @description Close-to-close return for the day.
              */

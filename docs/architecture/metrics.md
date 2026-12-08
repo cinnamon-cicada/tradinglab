@@ -9,12 +9,23 @@ through `/api/narratives/{id}/evidence`.
 | --- | --- |
 | Attention | Items in the selected window (24h / 7d / 30d). |
 | Velocity | `attention / prior-window attention − 1`. Shown as +100% when the prior window was empty. |
-| Sentiment | Source-weighted mean item sentiment in the window, from −1 to +1. All source weights are 1.0 until weighting is validated. |
+| Sentiment | Kind-balanced mean item sentiment in the window, from −1 to +1: the source-weighted mean of each source kind (news, Reddit, X) present, averaged with equal weight per kind. All source weights are 1.0 until weighting is validated. |
 | Sentiment shift | Window sentiment minus prior-window sentiment. Ranking by shift uses its absolute value. |
 | Source diversity | Distinct origins in the window. A news publisher domain counts as its own origin. Reddit communities and X accounts count as theirs. |
 | Daily signal | Window sentiment as one integer: +1 bullish (> 0.15), −1 bearish (< −0.15), otherwise 0. |
 | Confidence | Mean analysis confidence (the lower of entity and sentiment confidence per item), scaled down when the window has fewer than 5 items. |
 | Baseline | Mean hourly attention and sentiment before the window, since the narrative was first seen. |
+
+## Cross-source normalization
+
+Social sources are far noisier and higher-volume than news: one busy afternoon on
+r/wallstreetbets can outnumber a week of articles. Pooling every item would let the
+loudest kind set the signal. Sentiment is therefore computed per source kind first,
+then the kinds present are averaged equally (`balanced_sentiment` in
+`tradinglab_analysis.aggregate`). Attention still counts every item, and every
+narrative and reaction day reports its `source_mix` so the inputs are visible. The
+30-day timeline rolls hourly buckets up to days weighted by volume, so that view
+balances kinds within each hour, not across the day.
 
 ## Data-quality flags
 
@@ -38,8 +49,9 @@ step.
 ## Main chart (home page)
 
 The home page applies the same comparison to the whole market. For each UTC day,
-every analysed item with entity relevance ≥ 0.6 is pooled, regardless of narrative,
-into one source-weighted mean sentiment and daily signal. That signal is paired with
+every analysed item with entity relevance ≥ 0.6, regardless of narrative, is combined
+into one kind-balanced sentiment and daily signal, with the day's source mix shown
+beside it. That signal is paired with
 the S&P 500 (SPY) close-to-close return. Price and sentiment are drawn as two
 stacked panels on one time axis, not on a dual-axis chart. The sentiment panel is
 scaled symmetrically around zero and always shows the ±0.15 signal thresholds.

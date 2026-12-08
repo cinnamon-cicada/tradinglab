@@ -4,8 +4,8 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 
-from tradinglab_analysis.aggregate import RELEVANCE_THRESHOLD
-from tradinglab_analysis.reaction import daily_reaction, summarize
+from tradinglab_analysis.aggregate import RELEVANCE_THRESHOLD, balanced_sentiment
+from tradinglab_analysis.reaction import DaySentiment, daily_reaction, summarize
 from tradinglab_analysis.sentiment import label
 from tradinglab_api.store import RANGE_HOURS, NotFoundError, SignalQuery
 from tradinglab_core.catalog import ENTITIES_BY_ID
@@ -40,8 +40,14 @@ def hour_floor(ts: datetime) -> datetime:
 
 
 def sentiment_of(buckets: list[MetricBucket]) -> float | None:
-    weight = sum(b.weight_total for b in buckets)
-    return sum(b.weighted_sentiment for b in buckets) / weight if weight else None
+    return balanced_sentiment((b.source_kind, b.weighted_sentiment, b.weight_total) for b in buckets)
+
+
+def day_sentiment(buckets: list[MetricBucket]) -> DaySentiment:
+    mix: dict[str, int] = defaultdict(int)
+    for b in buckets:
+        mix[b.source_kind] += b.volume
+    return DaySentiment(sentiment_of(buckets) or 0.0, sum(mix.values()), dict(mix))
 
 
 def entity_ref(e: Entity) -> EntityRef:
@@ -141,7 +147,7 @@ class DatabaseStore:
         per_day: dict[date, list[MetricBucket]] = defaultdict(list)
         for b in repo.buckets(start, end, n.id):
             per_day[b.bucket_start.date()].append(b)
-        daily = {d: (sentiment_of(bs) or 0.0, sum(b.volume for b in bs)) for d, bs in per_day.items()}
+        daily = {d: day_sentiment(bs) for d, bs in per_day.items()}
         # One extra week of closes so the first day with sentiment still has a prior close.
         closes = PriceRepository(repo.session).closes(symbol, start.date() - timedelta(days=7), end.date())
         return summarize(symbol, daily_reaction(symbol, daily, closes))
@@ -246,7 +252,14 @@ class DatabaseStore:
             if narratives:
                 version = narratives[0].analysis_version
                 since = datetime.combine(start, datetime.min.time(), UTC)
-                daily = repo.daily_sentiment(since, now, version, RELEVANCE_THRESHOLD)
+                daily = {
+                    d: DaySentiment(
+                        balanced_sentiment((k, w, t) for k, (w, t, _) in kinds.items()) or 0.0,
+                        sum(n for _, _, n in kinds.values()),
+                        {k: n for k, (_, _, n) in kinds.items()},
+                    )
+                    for d, kinds in repo.daily_sentiment(since, now, version, RELEVANCE_THRESHOLD).items()
+                }
                 # One extra week of closes so the first day with sentiment still has a prior close.
                 closes = prices.closes(benchmark.market_symbol, start - timedelta(days=7), now.date())
                 history = daily_reaction(benchmark.market_symbol, daily, closes)

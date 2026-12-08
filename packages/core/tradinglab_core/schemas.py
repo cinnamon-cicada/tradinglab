@@ -65,6 +65,8 @@ class FetchPage(BaseModel):
     next_cursor: str | None = None
     # Where the next scheduled run should resume once this page is stored.
     resume_cursor: str | None = None
+    # Requests left in the provider's rate-limit window, when it reports one.
+    rate_limit_remaining: int | None = None
 
 
 # --- API contracts -------------------------------------------------------------
@@ -142,6 +144,9 @@ class ReactionDay(BaseModel):
     sentiment_signal: int = Field(ge=-1, le=1)
     sentiment_score: float
     items: int
+    source_mix: dict[str, int] = Field(
+        default_factory=dict, description="Items per source kind behind the day's score."
+    )
     price_return: float | None = Field(description="Close-to-close return for the day.")
     agreement: bool | None = Field(
         description="True when a non-neutral signal matched the direction of the move."

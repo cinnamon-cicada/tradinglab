@@ -1,0 +1,302 @@
+{
+ "stocks": [
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rs001",
+    "name": "t3_rs001",
+    "subreddit": "stocks",
+    "author": "fixture_user_a",
+    "title": "NVDA keeps climbing, Blackwell demand looks strong into next year",
+    "selftext": "Supplier checks point to orders above capacity. Shares rally again and analysts raise targets.",
+    "created_utc": 1791023400.0,
+    "permalink": "/r/stocks/comments/rs001/fixture_post/",
+    "url": "https://www.reddit.com/r/stocks/comments/rs001/fixture_post/",
+    "is_self": true,
+    "score": 43,
+    "num_comments": 9,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rs002",
+    "name": "t3_rs002",
+    "subreddit": "stocks",
+    "author": "fixture_user_b",
+    "title": "Apple iPhone sales look weak in China, worried about guidance",
+    "selftext": "Channel checks suggest soft demand; I expect a guidance cut next quarter.",
+    "created_utc": 1791014400.0,
+    "permalink": "/r/stocks/comments/rs002/fixture_post/",
+    "url": "https://www.reddit.com/r/stocks/comments/rs002/fixture_post/",
+    "is_self": true,
+    "score": 23,
+    "num_comments": 5,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rs003",
+    "name": "t3_rs003",
+    "subreddit": "stocks",
+    "author": "fixture_user_c",
+    "title": "Exxon Mobil and Chevron gain as crude oil prices rise",
+    "selftext": "OPEC kept output steady, oil climbs and energy stocks follow.",
+    "created_utc": 1790996400.0,
+    "permalink": "/r/stocks/comments/rs003/fixture_post/",
+    "url": "https://www.reddit.com/r/stocks/comments/rs003/fixture_post/",
+    "is_self": true,
+    "score": 13,
+    "num_comments": 3,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rs004",
+    "name": "t3_rs004",
+    "subreddit": "stocks",
+    "author": "fixture_user_d",
+    "title": "Thoughts on index funds?",
+    "selftext": "Just a general question, no tickers.",
+    "created_utc": 1790956800.0,
+    "permalink": "/r/stocks/comments/rs004/fixture_post/",
+    "url": "https://www.reddit.com/r/stocks/comments/rs004/fixture_post/",
+    "is_self": true,
+    "score": 7,
+    "num_comments": 1,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rs005",
+    "name": "t3_rs005",
+    "subreddit": "stocks",
+    "author": "[deleted]",
+    "title": "Tesla robotaxi probe widens, shares slide",
+    "selftext": "[removed]",
+    "created_utc": 1790920800.0,
+    "permalink": "/r/stocks/comments/rs005/fixture_post/",
+    "url": "https://www.reddit.com/r/stocks/comments/rs005/fixture_post/",
+    "is_self": true,
+    "score": 6,
+    "num_comments": 1,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": "moderator"
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rs006",
+    "name": "t3_rs006",
+    "subreddit": "stocks",
+    "author": "fixture_user_f",
+    "title": "Old post before the lookback window about MSFT",
+    "selftext": "Microsoft Azure growth accelerates.",
+    "created_utc": 1790812800.0,
+    "permalink": "/r/stocks/comments/rs006/fixture_post/",
+    "url": "https://www.reddit.com/r/stocks/comments/rs006/fixture_post/",
+    "is_self": true,
+    "score": 4,
+    "num_comments": 1,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  }
+ ],
+ "wallstreetbets": [
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rw001",
+    "name": "t3_rw001",
+    "subreddit": "wallstreetbets",
+    "author": "fixture_user_g",
+    "title": "$NVDA calls printing, this rally is not done",
+    "selftext": "Bought more calls this morning. Breakout above resistance.",
+    "created_utc": 1791027000.0,
+    "permalink": "/r/wallstreetbets/comments/rw001/fixture_post/",
+    "url": "https://www.reddit.com/r/wallstreetbets/comments/rw001/fixture_post/",
+    "is_self": true,
+    "score": 69,
+    "num_comments": 14,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rw002",
+    "name": "t3_rw002",
+    "subreddit": "wallstreetbets",
+    "author": "fixture_user_h",
+    "title": "$TSLA puts after the robotaxi scrutiny",
+    "selftext": "Regulator probe plus weak deliveries, this tumbles.",
+    "created_utc": 1791021600.0,
+    "permalink": "/r/wallstreetbets/comments/rw002/fixture_post/",
+    "url": "https://www.reddit.com/r/wallstreetbets/comments/rw002/fixture_post/",
+    "is_self": true,
+    "score": 36,
+    "num_comments": 7,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": 1791025200.0,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rw003",
+    "name": "t3_rw003",
+    "subreddit": "wallstreetbets",
+    "author": "fixture_user_i",
+    "title": "$GME squeeze again?",
+    "selftext": "Short interest creeping up, buying shares.",
+    "created_utc": 1791018000.0,
+    "permalink": "/r/wallstreetbets/comments/rw003/fixture_post/",
+    "url": "https://www.reddit.com/r/wallstreetbets/comments/rw003/fixture_post/",
+    "is_self": true,
+    "score": 28,
+    "num_comments": 6,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rw004",
+    "name": "t3_rw004",
+    "subreddit": "wallstreetbets",
+    "author": "fixture_user_j",
+    "title": "PepsiCo misses on volume, snacks demand soft",
+    "selftext": "PepsiCo shares drop after volumes slip. Weak quarter.",
+    "created_utc": 1791010800.0,
+    "permalink": "/r/wallstreetbets/comments/rw004/fixture_post/",
+    "url": "https://www.reddit.com/r/wallstreetbets/comments/rw004/fixture_post/",
+    "is_self": true,
+    "score": 19,
+    "num_comments": 4,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rw005",
+    "name": "t3_rw005",
+    "subreddit": "wallstreetbets",
+    "author": "fixture_user_k",
+    "title": "$AMD jumps on new AI accelerator deal",
+    "selftext": "Cloud provider win, shares surge.",
+    "created_utc": 1791003600.0,
+    "permalink": "/r/wallstreetbets/comments/rw005/fixture_post/",
+    "url": "https://www.reddit.com/r/wallstreetbets/comments/rw005/fixture_post/",
+    "is_self": true,
+    "score": 15,
+    "num_comments": 3,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "rw006",
+    "name": "t3_rw006",
+    "subreddit": "wallstreetbets",
+    "author": "fixture_user_l",
+    "title": "$PLTR to the moon",
+    "selftext": "Contract wins keep coming, bullish.",
+    "created_utc": 1791000000.0,
+    "permalink": "/r/wallstreetbets/comments/rw006/fixture_post/",
+    "url": "https://www.reddit.com/r/wallstreetbets/comments/rw006/fixture_post/",
+    "is_self": true,
+    "score": 14,
+    "num_comments": 3,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  }
+ ],
+ "investing": [
+  {
+   "kind": "t3",
+   "data": {
+    "id": "ri001",
+    "name": "t3_ri001",
+    "subreddit": "investing",
+    "author": "fixture_user_m",
+    "title": "Coca-Cola raises dividend, steady demand",
+    "selftext": "Coca-Cola beats estimates and raises guidance; defensive stocks gain.",
+    "created_utc": 1791007200.0,
+    "permalink": "/r/investing/comments/ri001/fixture_post/",
+    "url": "https://www.reddit.com/r/investing/comments/ri001/fixture_post/",
+    "is_self": true,
+    "score": 17,
+    "num_comments": 3,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  },
+  {
+   "kind": "t3",
+   "data": {
+    "id": "ri002",
+    "name": "t3_ri002",
+    "subreddit": "investing",
+    "author": "fixture_user_n",
+    "title": "Federal Reserve rate cut odds rise after jobs report",
+    "selftext": "Treasury yields fall as payrolls miss.",
+    "created_utc": 1790935200.0,
+    "permalink": "/r/investing/comments/ri002/fixture_post/",
+    "url": "https://www.reddit.com/r/investing/comments/ri002/fixture_post/",
+    "is_self": true,
+    "score": 6,
+    "num_comments": 1,
+    "upvote_ratio": 0.9,
+    "link_flair_text": null,
+    "edited": false,
+    "removed_by_category": null
+   }
+  }
+ ]
+}
